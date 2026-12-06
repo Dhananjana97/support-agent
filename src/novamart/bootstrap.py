@@ -22,7 +22,7 @@ def build_support_service(settings: Settings):
     openai_client = build_openai_client(build_project_client(settings), settings)
     tools = build_tool_executor(settings)
     if tracer:
-        tools = TracingToolExecutor(tools, tracer)
+        tools = TracingToolExecutor(tools, tracer, capture_content=settings.capture_content)
     service = SupportService(
         gateway=FoundryAgentGateway(openai_client, settings),
         sessions=InMemorySessionStore(),

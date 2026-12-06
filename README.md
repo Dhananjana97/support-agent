@@ -14,7 +14,7 @@ Prerequisites: Docker with Docker Compose, Azure CLI, and `az login` with the ac
 2. `docker compose build`
 3. `docker compose run --rm setup` — creates or reuses the vector store and publishes a new version of the agent `novamart-support-agent`
 4. `docker compose run --rm cli` — chat in the terminal (type `exit` to quit)
-5. `docker compose run --rm tests` — 99 offline unit tests
+5. `docker compose run --rm tests` — 102 offline unit tests
 6. `docker compose run --rm integration` — live tests against the Foundry project
 7. `docker compose run --rm eval` — evaluation, writes `eval/results/`
 
@@ -28,7 +28,7 @@ The project has no Application Insights connection, so Foundry's Tracing view st
 2. `docker compose run --rm -e NOVAMART_TRACING=otlp cli` — chat as usual (or set `NOVAMART_TRACING=otlp` in `.env`)
 3. In the dashboard, open **Traces → customer turn**: one span per model call (`invoke_agent`, from the Azure SDK's GenAI instrumentation) and one per local tool call (`execute_tool get_order_status`, …) with timings and token counts.
 
-Tool spans record the tool name and result flags only (found, escalated, order count), never emails or order details. Message content is not recorded unless `OTEL_INSTRUMENTATION_GENAI_CAPTURE_MESSAGE_CONTENT=true`. In production the same spans would go to Application Insights (Foundry Tracing) by swapping the exporter.
+By default, tool spans record the tool name and result flags only (found, escalated, order count), never emails or order details. To inspect a conversation, run with `-e OTEL_INSTRUMENTATION_GENAI_CAPTURE_MESSAGE_CONTENT=true`: the `invoke_agent` spans then show the customer message, the tool call and the reply in Aspire's GenAI view (✧), and each `execute_tool` span shows the tool's arguments and output (`gen_ai.tool.call.arguments`, `gen_ai.tool.call.result`). This content can include personal data, so it stays off by default. In production the same spans would go to Application Insights (Foundry Tracing) by swapping the exporter.
 
 ## How it works
 

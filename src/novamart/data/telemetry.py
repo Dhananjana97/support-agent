@@ -6,6 +6,7 @@ and bootstrap.py only uses them when NOVAMART_TRACING=otlp.
 from __future__ import annotations
 
 import atexit
+import json
 import os
 
 from novamart.config import Settings
@@ -37,18 +38,27 @@ def setup_tracing(settings: Settings):
 
 
 class TracingToolExecutor:
-    """Adds one span per local tool call: tool name and result flags, never emails or order details."""
+    """Adds one span per local tool call: tool name and result flags.
 
-    def __init__(self, inner, tracer) -> None:
+    Arguments and output (which can contain emails and order details) are recorded only when
+    content capture is switched on (OTEL_INSTRUMENTATION_GENAI_CAPTURE_MESSAGE_CONTENT=true).
+    """
+
+    def __init__(self, inner, tracer, capture_content: bool = False) -> None:
         self.inner = inner
         self.tracer = tracer
+        self.capture_content = capture_content
         self.escalations = inner.escalations
 
     def execute(self, name: str, arguments_json: str, session) -> dict:
         with self.tracer.start_as_current_span(f"execute_tool {name}") as span:
             span.set_attribute("gen_ai.operation.name", "execute_tool")
             span.set_attribute("gen_ai.tool.name", name)
+            if self.capture_content:
+                span.set_attribute("gen_ai.tool.call.arguments", arguments_json or "{}")
             output = self.inner.execute(name, arguments_json, session)
+            if self.capture_content:
+                span.set_attribute("gen_ai.tool.call.result", json.dumps(output))
             for key in ("found", "escalated", "already_escalated"):
                 if key in output:
                     span.set_attribute(f"novamart.tool.{key}", bool(output[key]))

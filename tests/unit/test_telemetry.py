@@ -58,3 +58,35 @@ def test_turn_span_wraps_tool_span(tmp_path):
 
 def test_setup_tracing_off_returns_none(tmp_path):
     assert setup_tracing(make_settings(tmp_path)) is None
+
+
+import json  # noqa: E402
+
+ARGS = '{"order_id": "ORD-10422", "email": "james.okafor@example.com"}'
+
+
+def _content_tools(tracer, capture):
+    inner = ToolExecutor(JsonOrderRepository.from_file(ROOT / "Test_Candidate_Pack" / "orders.json"), ListSink())
+    return TracingToolExecutor(inner, tracer, capture_content=capture)
+
+
+def test_tool_span_records_arguments_and_result_when_capture_on():
+    tracer, exporter = _tracer()
+    out = _content_tools(tracer, True).execute("get_order_status", ARGS, SessionState("c1"))
+    attrs = exporter.get_finished_spans()[0].attributes
+    assert attrs["gen_ai.tool.call.arguments"] == ARGS
+    assert json.loads(attrs["gen_ai.tool.call.result"]) == out
+
+
+def test_tool_span_has_no_content_when_capture_off():
+    tracer, exporter = _tracer()
+    _content_tools(tracer, False).execute("get_order_status", ARGS, SessionState("c1"))
+    attrs = exporter.get_finished_spans()[0].attributes
+    assert "gen_ai.tool.call.arguments" not in attrs and "gen_ai.tool.call.result" not in attrs
+
+
+def test_capture_content_setting_from_env():
+    from novamart.config import load_settings
+    env = {"FOUNDRY_PROJECT_ENDPOINT": "https://x/api/projects/p", "FOUNDRY_MODEL_NAME": "m"}
+    assert load_settings(env).capture_content is False
+    assert load_settings({**env, "OTEL_INSTRUMENTATION_GENAI_CAPTURE_MESSAGE_CONTENT": "true"}).capture_content is True

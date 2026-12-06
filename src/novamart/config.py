@@ -29,6 +29,7 @@ class Settings:
     request_timeout_s: float = 60.0
     off_topic_strike_limit: int = 3
     tracing: str = "off"
+    capture_content: bool = False
 
 
 def _required(env: Mapping[str, str], key: str) -> str:
@@ -56,4 +57,5 @@ def load_settings(env: Mapping[str, str] | None = None) -> Settings:
         refusal_log_path=ROOT / "logs" / "refusals.jsonl",
         include_search_results=env.get("FOUNDRY_INCLUDE_SEARCH_RESULTS", "true").lower() == "true",
         tracing=env.get("NOVAMART_TRACING", "off").strip().lower(),
+        capture_content=env.get("OTEL_INSTRUMENTATION_GENAI_CAPTURE_MESSAGE_CONTENT", "false").strip().lower() == "true",
     )
