@@ -7,6 +7,7 @@ Each entry: version, date, what failed in testing, what changed.
 | v1 | 2026-12-06 | — | Initial prompt: role, scope, refusals, accuracy, orders, escalation, security, tone |
 | v2 | 2026-12-06 | `test_not_covered_question`: price-match answer was correct but worded "don't say anything… none of them mention it", so the not-covered case was not reliably recognisable | Accuracy rule 2 now requires the exact opening sentence "Our policy documents don't cover that." |
 | v3 | 2026-12-06 | eval `guard-strikes`: one off-topic refusal used wording the strike detector did not know, so a strike was missed | Off-topic refusals must be exactly "Sorry, I can only help with NovaMart orders, returns, warranty and shipping." Strikes now count only this sentence (privacy/prompt refusals do not) |
+| v4 | 2026-12-06 | Manual CLI test: after an order lookup the agent offered to "watch ORD-10423 and notify you when tracking becomes available", and in another chat to "start a return request" — capabilities it does not have | New section "What you can and cannot do": only the four real actions; never offer monitoring, notifications, starting returns/claims, order changes or refunds; explain self-service or offer a specialist instead |
 
 ## Eval case fixes (check was wrong, agent was right)
 
