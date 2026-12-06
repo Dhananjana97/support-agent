@@ -1,9 +1,14 @@
 """Tool functions the agent can call. Depend only on ports and the domain."""
 from __future__ import annotations
 
+import json
+import logging
+
 from novamart.domain.models import SessionState
-from novamart.domain.ports import OrderRepository
+from novamart.domain.ports import EventSink, OrderRepository
 from novamart.domain.rules import normalize_email, normalize_order_id
+
+log = logging.getLogger(__name__)
 
 NO_MATCH = {"found": False,
             "message": "No order matches that order ID and email address. Ask the customer to check both."}
@@ -31,3 +36,25 @@ def list_my_orders(*, session: SessionState, orders: OrderRepository) -> dict:
         return {"orders": [], "message": "No order verified yet. Ask for an order ID and email first."}
     return {"orders": [{"order_id": o.order_id, "status": o.status}
                        for o in orders.for_email(session.verified_email)]}
+
+
+class ToolExecutor:
+    def __init__(self, orders: OrderRepository, escalations: EventSink) -> None:
+        self.orders = orders
+        self.escalations = escalations
+
+    def execute(self, name: str, arguments_json: str, session: SessionState) -> dict:
+        try:
+            args = json.loads(arguments_json or "{}")
+        except json.JSONDecodeError:
+            return {"error": "Tool arguments were not valid JSON."}
+        try:
+            if name == "get_order_status":
+                return get_order_status(args.get("order_id", ""), args.get("email", ""),
+                                        session=session, orders=self.orders)
+            if name == "list_my_orders":
+                return list_my_orders(session=session, orders=self.orders)
+        except Exception:
+            log.exception("Tool %s failed", name)
+            return {"error": "The tool failed. Apologise and offer to connect the customer with a person."}
+        return {"error": f"Unknown tool: {name}"}

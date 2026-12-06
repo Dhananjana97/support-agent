@@ -1,14 +1,26 @@
 """One customer turn. Depends only on ports, the domain and settings."""
 from __future__ import annotations
 
+import json
 import logging
 
 from novamart.config import Settings
 from novamart.domain.limits import check_input
-from novamart.domain.models import AgentResponse, SessionState, TurnResult
+from novamart.domain.models import AgentResponse, SessionState, ToolCallRecord, TurnResult
 from novamart.domain.ports import AgentGateway, EventSink, SessionStore
 
 log = logging.getLogger(__name__)
+
+class ToolRoundLimit(RuntimeError):
+    pass
+
+
+def _safe_json(text: str) -> dict:
+    try:
+        return json.loads(text or "{}")
+    except json.JSONDecodeError:
+        return {"_raw": text}
+
 
 SAFE_ERROR_REPLY = ("Sorry, I'm having trouble right now. Please try again in a moment, "
                     "or contact the NovaMart Help Centre.")
@@ -58,6 +70,19 @@ class SupportService:
                   result: TurnResult) -> list[AgentResponse]:
         responses = [self.gateway.respond(conversation_id, message)]
         self._add_usage(result, responses[-1])
+        for _ in range(self.settings.max_tool_rounds):
+            calls = responses[-1].function_calls
+            if not calls:
+                return responses
+            outputs = []
+            for fc in calls:
+                output = self.tools.execute(fc.name, fc.arguments, session)
+                result.tool_calls.append(ToolCallRecord(fc.name, _safe_json(fc.arguments), output))
+                outputs.append((fc.call_id, output))
+            responses.append(self.gateway.submit_tool_outputs(conversation_id, outputs))
+            self._add_usage(result, responses[-1])
+        if responses[-1].function_calls:
+            raise ToolRoundLimit("too many tool rounds")
         return responses
 
     @staticmethod

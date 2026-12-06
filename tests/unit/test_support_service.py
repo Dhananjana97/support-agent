@@ -36,3 +36,34 @@ def test_turn_counter_saved(tmp_path):
     service.ask(cid, "one")
     service.ask(cid, "two")
     assert service.sessions.get(cid).turns == 2
+
+
+from novamart.config import ROOT  # noqa: E402
+from novamart.data.json_orders import JsonOrderRepository  # noqa: E402
+from novamart.domain.services.tools import ToolExecutor  # noqa: E402
+from tests.fakes import ListSink, call  # noqa: E402
+
+
+def _tools(sink=None):
+    return ToolExecutor(JsonOrderRepository.from_file(ROOT / "Test_Candidate_Pack" / "orders.json"),
+                        sink or ListSink())
+
+
+def test_function_call_round_trip(tmp_path):
+    scripted = [reply_with(calls=[call("get_order_status",
+                                       {"order_id": "ORD-10422", "email": "james.okafor@example.com"})]),
+                reply_with("Your earbuds have shipped.")]
+    service, gateway = make_service(tmp_path, scripted, tools=_tools())
+    result = service.ask(service.start_conversation(), "Status of ORD-10422? james.okafor@example.com")
+    assert result.reply == "Your earbuds have shipped."
+    assert [c.name for c in result.tool_calls] == ["get_order_status"]
+    kind, _, outputs = gateway.calls[1]
+    assert kind == "tools" and outputs[0][0] == "call_1" and outputs[0][1]["found"] is True
+    assert result.usage == {"input_tokens": 20, "output_tokens": 10}
+
+
+def test_tool_round_cap(tmp_path):
+    loop = [reply_with(calls=[call("list_my_orders", {})]) for _ in range(5)]
+    service, _ = make_service(tmp_path, loop, tools=_tools())
+    result = service.ask(service.start_conversation(), "orders?")
+    assert result.reply == SAFE_ERROR_REPLY and result.error == "ToolRoundLimit"

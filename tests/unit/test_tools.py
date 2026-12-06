@@ -45,3 +45,25 @@ def test_list_my_orders_only_own():
     out = list_my_orders(session=SessionState("c1", verified_email="james.okafor@example.com"), orders=ORDERS)
     assert out["orders"] == [{"order_id": "ORD-10422", "status": "Shipped"},
                              {"order_id": "ORD-10436", "status": "Delivered"}]
+
+
+from novamart.domain.services.tools import ToolExecutor  # noqa: E402
+from tests.fakes import ListSink  # noqa: E402
+
+
+def _executor():
+    return ToolExecutor(ORDERS, ListSink())
+
+
+def test_execute_dispatches():
+    out = _executor().execute("get_order_status",
+                              '{"order_id": "ORD-10422", "email": "james.okafor@example.com"}', SessionState("c1"))
+    assert out["found"] is True
+
+
+def test_execute_bad_json():
+    assert "error" in _executor().execute("get_order_status", "{not json", SessionState("c1"))
+
+
+def test_execute_unknown_tool():
+    assert "error" in _executor().execute("drop_tables", "{}", SessionState("c1"))
