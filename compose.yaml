@@ -29,6 +29,11 @@ services:
   eval:
     <<: *app
     command: python -m eval.run_eval
+  api:
+    <<: *app
+    command: uvicorn novamart.presentation.api:main_app --factory --host 0.0.0.0 --port 8080
+    ports:
+      - "${API_PORT:-8081}:8080"
   tracing:
     image: mcr.microsoft.com/dotnet/aspire-dashboard:13.6.4
     environment:
