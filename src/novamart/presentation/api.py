@@ -58,5 +58,8 @@ def main_app() -> FastAPI:
     from novamart.bootstrap import build_support_service
     from novamart.config import load_settings
 
+    from novamart.presentation.logging_setup import configure_logging
+
     load_dotenv()
+    configure_logging("INFO")  # JSON to stderr; docker compose logs api
     return create_app(build_support_service(load_settings()))

@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import json
 import logging
+import time
 from datetime import datetime, timezone
 
 from novamart.config import Settings
@@ -14,6 +15,7 @@ from novamart.domain.rules import backup_escalation_reason, is_off_topic_refusal
 from novamart.domain.services.tools import escalate_to_human
 
 log = logging.getLogger(__name__)
+turn_log = logging.getLogger("novamart.turn")
 
 class ToolRoundLimit(RuntimeError):
     pass
@@ -56,11 +58,26 @@ class SupportService:
         return conversation_id
 
     def ask(self, conversation_id: str, message: str) -> TurnResult:
+        started = time.monotonic()
         session = self.sessions.get(conversation_id)
         try:
-            return self._ask(conversation_id, message, session)
+            result = self._ask(conversation_id, message, session)
         finally:
             self.sessions.save(session)
+        turn_log.info("turn", extra={"event": {  # IDs, counts and timings only, never message text
+            "conversation_id": conversation_id,
+            "latency_ms": round((time.monotonic() - started) * 1000),
+            "tools": [c.name for c in result.tool_calls],
+            "escalated": result.escalated,
+            "escalation_source": result.escalation_source,
+            "sources": result.sources,
+            "input_tokens": result.usage["input_tokens"],
+            "output_tokens": result.usage["output_tokens"],
+            "blocked": result.blocked,
+            "error": result.error,
+            "off_topic_count": session.off_topic_count,
+        }})
+        return result
 
     def _ask(self, conversation_id: str, message: str, session: SessionState) -> TurnResult:
         blocked = check_input(message, session, max_chars=self.settings.max_message_chars,
