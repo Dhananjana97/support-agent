@@ -14,7 +14,7 @@ Prerequisites: Docker with Docker Compose, Azure CLI, and `az login` with the ac
 2. `docker compose build`
 3. `docker compose run --rm setup` — creates or reuses the vector store and publishes a new version of the agent `novamart-support-agent`
 4. `docker compose run --rm cli` — chat in the terminal (type `exit` to quit)
-5. `docker compose run --rm tests` — 81 offline unit tests
+5. `docker compose run --rm tests` — 95 offline unit tests
 6. `docker compose run --rm integration` — live tests against the Foundry project
 7. `docker compose run --rm eval` — evaluation, writes `eval/results/`
 
@@ -110,7 +110,8 @@ Assumptions and caveats: input tokens grow in long conversations because history
 - Function tools only work while our code runs. In the Foundry playground, order lookup and escalation calls get no answer.
 - The brief says GPT-5.1 mini; the project's deployment is `gpt-5-mini`.
 - Sessions are in memory: restarting the CLI starts a new conversation, and verified emails and strike counts are lost. Strikes are per conversation, so a new chat resets them.
-- The backup escalation rule is keyword-based and can miss unusual phrasing; anger detection relies on the model.
+- The backup escalation rule is keyword-based: it ignores negated phrases ("I'm not going to sue") and questions about refunds, but can still miss unusual phrasing; anger detection relies on the model.
+- CLI logs, including errors, go to `logs/app.log`; the terminal only shows replies.
 - Strike detection relies on the exact off-topic sentence the prompt requires; if the model ignores that rule, a strike is missed.
 - When Prompt Shields blocks a message that also contains a genuine problem (like the flickering TV in `injection_test.txt`), the customer must rephrase; nobody is notified automatically.
 - Content filter settings were read, not changed: see [docs/content-filter.md](docs/content-filter.md).

@@ -6,7 +6,8 @@ import logging
 
 from novamart.config import Settings
 from novamart.domain.limits import check_input
-from novamart.domain.models import AgentResponse, ContentFiltered, SessionState, ToolCallRecord, TurnResult
+from novamart.domain.models import (AgentResponse, ContentFiltered, MissingToolOutput, SessionState,
+                                    ToolCallRecord, TurnResult)
 from novamart.domain.ports import AgentGateway, EventSink, SessionStore
 from novamart.domain.rules import backup_escalation_reason, is_off_topic_refusal
 from novamart.domain.services.tools import escalate_to_human
@@ -31,6 +32,11 @@ CONTENT_FILTER_REPLY = ("I can't process that message as written. Please describ
 
 SAFE_ERROR_REPLY = ("Sorry, I'm having trouble right now. Please try again in a moment, "
                     "or contact the NovaMart Help Centre.")
+
+# Stand-in output for a function call whose real output was lost.
+LOST_TOOL_OUTPUT = {"error": "tool_result_lost",
+                    "message": "The result of this tool call was lost. Call the tool again if you still need it."}
+MAX_ORPHAN_REPAIRS = 3
 
 
 class SupportService:
@@ -72,6 +78,10 @@ class SupportService:
             log.exception("Agent call failed for conversation %s", conversation_id)
             return TurnResult(reply=SAFE_ERROR_REPLY, error=type(exc).__name__)
         result.reply = responses[-1].text
+        if not result.reply.strip():
+            log.warning("Empty model reply in conversation %s", conversation_id)
+            return TurnResult(reply=SAFE_ERROR_REPLY, error="EmptyReply", tool_calls=result.tool_calls,
+                              usage=result.usage)
         result.sources = sorted({s for r in responses for s in r.sources})
         result.retrieved_chunks = [c for r in responses for c in r.chunks]
         self._apply_escalation(message, session, result)
@@ -92,9 +102,31 @@ class SupportService:
             result.escalated, result.escalation_source = True, "backup"
             result.reply = f"{result.reply}\n\n{HANDOVER_LINE}".strip()
 
+    def _first_response(self, conversation_id: str, message: str, session: SessionState) -> AgentResponse:
+        """Send the message, first delivering any tool outputs that never reached the model.
+
+        If the platform still reports a function call without output (a gap left before this
+        session tracked pending outputs), answer it with LOST_TOOL_OUTPUT and resend.
+        """
+        pending = list(session.pending_tool_outputs)
+        for _ in range(MAX_ORPHAN_REPAIRS + 1):
+            try:
+                resp = self.gateway.respond(conversation_id, message, pending) if pending \
+                    else self.gateway.respond(conversation_id, message)
+            except MissingToolOutput as exc:
+                if any(cid == exc.call_id for cid, _ in pending):
+                    raise
+                log.warning("Repairing function call %s without output in conversation %s",
+                            exc.call_id, conversation_id)
+                pending.append((exc.call_id, LOST_TOOL_OUTPUT))
+                continue
+            session.pending_tool_outputs = []
+            return resp
+        raise MissingToolOutput(pending[-1][0])
+
     def _converse(self, conversation_id: str, message: str, session: SessionState,
                   result: TurnResult) -> list[AgentResponse]:
-        responses = [self.gateway.respond(conversation_id, message)]
+        responses = [self._first_response(conversation_id, message, session)]
         self._add_usage(result, responses[-1])
         for _ in range(self.settings.max_tool_rounds):
             calls = responses[-1].function_calls
@@ -105,9 +137,22 @@ class SupportService:
                 output = self.tools.execute(fc.name, fc.arguments, session)
                 result.tool_calls.append(ToolCallRecord(fc.name, _safe_json(fc.arguments), output))
                 outputs.append((fc.call_id, output))
-            responses.append(self.gateway.submit_tool_outputs(conversation_id, outputs))
+            try:
+                responses.append(self.gateway.submit_tool_outputs(conversation_id, outputs))
+            except Exception:
+                # The call is stored in the conversation but its output is not; keep the output
+                # so the next turn can deliver it, otherwise every later turn fails.
+                session.pending_tool_outputs = outputs
+                raise
             self._add_usage(result, responses[-1])
-        if responses[-1].function_calls:
+        pending = responses[-1].function_calls
+        if pending:
+            # Answer every open call so the Foundry conversation stays usable for the next turn.
+            limit_output = {"error": "Tool limit reached for this turn. Apologise and offer a support specialist."}
+            try:
+                self.gateway.submit_tool_outputs(conversation_id, [(fc.call_id, limit_output) for fc in pending])
+            except Exception:
+                log.exception("Could not close pending tool calls in conversation %s", conversation_id)
             raise ToolRoundLimit("too many tool rounds")
         return responses
 

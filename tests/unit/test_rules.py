@@ -72,3 +72,18 @@ def test_privacy_refusal_is_refusal_but_not_off_topic():
     reply = "I can’t provide lists of customers or their email addresses."
     assert is_refusal(reply)
     assert not is_off_topic_refusal(reply)
+
+
+# --- final review fixes: backup rule false positives ---
+
+@pytest.mark.parametrize("text", [
+    "My friend Sue recommended NovaMart. What's the laptop warranty?",
+    "I'm not going to sue you, I just want my order status.",
+    "I want to return my $899 laptop, will I get a refund?",
+])
+def test_backup_rule_ignores_normal_questions(text):
+    assert backup_escalation_reason(text, None) is None
+
+
+def test_negated_refund_with_big_verified_order():
+    assert backup_escalation_reason("I don't want a refund, just a replacement.", 1149.0) is None

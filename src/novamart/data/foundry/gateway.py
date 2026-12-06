@@ -2,9 +2,10 @@
 from __future__ import annotations
 
 import json
+import re
 
 from novamart.config import Settings
-from novamart.domain.models import AgentResponse, ContentFiltered, FunctionCall
+from novamart.domain.models import AgentResponse, ContentFiltered, FunctionCall, MissingToolOutput
 
 
 def _is_content_filter_block(exc: Exception) -> bool:
@@ -12,6 +13,21 @@ def _is_content_filter_block(exc: Exception) -> bool:
     if getattr(exc, "status_code", None) != 400:
         return False
     return getattr(exc, "code", None) == "content_filter" or "content management policy" in str(exc)
+
+
+_MISSING_OUTPUT = re.compile(r"No tool output found for function call (\S+?)\.?(?:\s|$)")
+
+
+def _missing_output_call_id(exc: Exception) -> str | None:
+    """HTTP 400 when the conversation has a function call that never got its output."""
+    if getattr(exc, "status_code", None) != 400:
+        return None
+    match = _MISSING_OUTPUT.search(str(exc))
+    return match.group(1) if match else None
+
+
+def _output_items(outputs: list[tuple[str, dict]]) -> list[dict]:
+    return [{"type": "function_call_output", "call_id": cid, "output": json.dumps(out)} for cid, out in outputs]
 
 
 def to_agent_response(resp) -> AgentResponse:
@@ -49,12 +65,15 @@ class FoundryAgentGateway:
     def start_conversation(self) -> str:
         return self.client.conversations.create().id
 
-    def respond(self, conversation_id: str, message: str) -> AgentResponse:
-        return to_agent_response(self._create(conversation_id, message))
+    def respond(self, conversation_id: str, message: str,
+                pending_outputs: list[tuple[str, dict]] = ()) -> AgentResponse:
+        input_ = message
+        if pending_outputs:
+            input_ = _output_items(pending_outputs) + [{"role": "user", "content": message}]
+        return to_agent_response(self._create(conversation_id, input_))
 
     def submit_tool_outputs(self, conversation_id: str, outputs: list[tuple[str, dict]]) -> AgentResponse:
-        items = [{"type": "function_call_output", "call_id": cid, "output": json.dumps(out)} for cid, out in outputs]
-        return to_agent_response(self._create(conversation_id, items))
+        return to_agent_response(self._create(conversation_id, _output_items(outputs)))
 
     def _create(self, conversation_id: str, input_):
         kwargs = dict(
@@ -70,4 +89,7 @@ class FoundryAgentGateway:
         except Exception as exc:
             if _is_content_filter_block(exc):
                 raise ContentFiltered(str(exc)) from exc
+            orphan = _missing_output_call_id(exc)
+            if orphan:
+                raise MissingToolOutput(orphan) from exc
             raise

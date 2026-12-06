@@ -50,6 +50,8 @@ class SessionState:
     escalated_reasons: set[str] = field(default_factory=set)
     turns: int = 0
     off_topic_count: int = 0
+    # Tool outputs that failed to reach the model (e.g. rate limit); sent with the next message.
+    pending_tool_outputs: list[tuple[str, dict]] = field(default_factory=list)
 
 
 @dataclass(frozen=True)
@@ -91,3 +93,11 @@ class TurnResult:
 
 class ContentFiltered(Exception):
     """The platform's safety filter (e.g. Prompt Shields) blocked the message before the model saw it."""
+
+
+class MissingToolOutput(Exception):
+    """The conversation holds a function call with no output, so the platform rejects new input."""
+
+    def __init__(self, call_id: str) -> None:
+        super().__init__(f"no tool output for function call {call_id}")
+        self.call_id = call_id

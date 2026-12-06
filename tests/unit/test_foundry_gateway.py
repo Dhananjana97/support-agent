@@ -76,3 +76,21 @@ def test_other_400_is_not_content_filtered(tmp_path):
     gateway = FoundryAgentGateway(FakeOpenAI([FakeBadRequest("Invalid parameter")]), make_settings(tmp_path))
     with pytest.raises(FakeBadRequest):
         gateway.respond("conv_1", "x")
+
+
+def test_respond_sends_pending_outputs_before_message(tmp_path):
+    client = FakeOpenAI([response(text="ok")])
+    FoundryAgentGateway(client, make_settings(tmp_path)).respond(
+        "conv_1", "try again", pending_outputs=[("c9", {"found": True})])
+    assert client.responses.calls[0]["input"] == [
+        {"type": "function_call_output", "call_id": "c9", "output": json.dumps({"found": True})},
+        {"role": "user", "content": "try again"}]
+
+
+def test_missing_tool_output_400_raises_missing_tool_output(tmp_path):
+    from novamart.domain.models import MissingToolOutput
+    err = FakeBadRequest("Error code: 400 - No tool output found for function call call_t4IBqb7GYymwYXEhUoOCxhoi.")
+    gateway = FoundryAgentGateway(FakeOpenAI([err]), make_settings(tmp_path))
+    with pytest.raises(MissingToolOutput) as info:
+        gateway.respond("conv_1", "try again")
+    assert info.value.call_id == "call_t4IBqb7GYymwYXEhUoOCxhoi"

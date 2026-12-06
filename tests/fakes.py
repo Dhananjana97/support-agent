@@ -19,8 +19,11 @@ class FakeGateway:
         self._count += 1
         return f"conv_{self._count}"
 
-    def respond(self, conversation_id, message):
-        self.calls.append(("respond", conversation_id, message))
+    def respond(self, conversation_id, message, pending_outputs=()):
+        if pending_outputs:
+            self.calls.append(("respond", conversation_id, message, list(pending_outputs)))
+        else:
+            self.calls.append(("respond", conversation_id, message))
         return self._next()
 
     def submit_tool_outputs(self, conversation_id, outputs):

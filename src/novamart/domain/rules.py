@@ -17,16 +17,26 @@ def normalize_email(raw: str) -> str | None:
 
 
 _LEGAL = re.compile(
-    r"\b(sue|suing|lawsuit|legal action|small claims|take (you|this|it) to court|"
+    r"\b(sue (you|novamart|them|your company)|suing|lawsuit|legal action|small claims|"
+    r"take (you|this|it) to court|"
     r"(call|calling|contact|contacting|get|getting|hire|hiring|speak to|talk to) (my|a) "
     r"(lawyer|attorney|solicitor))\b",
     re.IGNORECASE,
 )
+# Request verb and "refund" in the same clause (no , . ? ! in between).
 _REFUND_REQUEST = re.compile(
-    r"\b(want|need|demand|give me|i'd like|requesting|request)\b[^.?!]{0,40}\brefund\b|\brefund (me|now)\b",
+    r"\b(want|need|demand|give me|i'd like|requesting|request)\b[^.?!,]{0,40}\brefund\b|\brefund (me|now)\b",
     re.IGNORECASE,
 )
 _AMOUNT = re.compile(r"\$\s?(\d{1,3}(?:,\d{3})+|\d+)(?:\.\d{1,2})?")
+_NEGATION = re.compile(r"\b(not|never|don't|do not|won't|wouldn't|no)\b", re.IGNORECASE)
+
+
+def _negated(text: str, start: int) -> bool:
+    """True if a negation appears earlier in the same clause, e.g. "I'm not going to sue you"."""
+    window = text[max(0, start - 30):start]
+    clause = re.split(r"[.?!,]", window)[-1]
+    return bool(_NEGATION.search(clause))
 
 
 def _max_amount(text: str) -> float | None:
@@ -36,9 +46,11 @@ def _max_amount(text: str) -> float | None:
 
 def backup_escalation_reason(message: str, verified_order_total: float | None) -> str | None:
     """Clear escalation cases the model might miss (D-2, b1). Anger is left to the model."""
-    if _LEGAL.search(message):
+    legal = _LEGAL.search(message)
+    if legal and not _negated(normalize_text(message), legal.start()):
         return "legal_threat"
-    if _REFUND_REQUEST.search(message):
+    refund = _REFUND_REQUEST.search(message)
+    if refund and not _negated(normalize_text(message), refund.start()):
         amount = _max_amount(message)
         if amount is None:
             amount = verified_order_total
