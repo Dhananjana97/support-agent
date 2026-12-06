@@ -14,9 +14,25 @@ Prerequisites: Docker with Docker Compose, Azure CLI, and `az login` with the ac
 2. `docker compose build`
 3. `docker compose run --rm setup` — creates or reuses the vector store and publishes a new version of the agent `novamart-support-agent`
 4. `docker compose run --rm cli` — chat in the terminal (type `exit` to quit)
-5. `docker compose run --rm tests` — 103 offline unit tests
+5. `docker compose run --rm tests` — 131 offline unit tests
 6. `docker compose run --rm integration` — live tests against the Foundry project
 7. `docker compose run --rm eval` — evaluation, writes `eval/results/`
+
+### Web UI (Chainlit + FastAPI)
+
+1. `docker compose up -d api ui` — then open http://localhost:8000
+2. Chat as usual: replies stream in word by word, sources appear under each answer, and escalated replies carry an **"Escalated to a NovaMart support specialist"** badge.
+
+The UI talks to the FastAPI backend over HTTP only (`http://localhost:8081`, override the host port with `API_PORT`):
+
+| Endpoint | Purpose |
+|---|---|
+| `POST /conversations` | start a conversation → `{"conversation_id": …}` |
+| `POST /conversations/{id}/messages` | send `{"message": …}` → full reply as JSON (`reply`, `sources`, `tool_calls`, `escalated`, `blocked`, …) |
+| `POST /conversations/{id}/messages/stream` | same, as Server-Sent Events: `delta` events with text pieces, then one `done` event |
+| `GET /health` | liveness |
+
+Each conversation is limited to 10 messages per minute (HTTP 429 with a friendly message). The API keeps conversation state (verified email, strikes, escalations) in SQLite (`data/sessions.db`), so a restart does not lose it, and logs one JSON line per turn (IDs, latency, tools, tokens — never message text): `docker compose logs api`.
 
 Escalations are appended to [escalations.log](escalations.log) (one JSON object per line). Off-topic refusals (strikes) are logged to `logs/refusals.jsonl` with the strike number and message length only, never the message text.
 
@@ -80,6 +96,9 @@ One customer turn:
 | Strikes per conversation (3 off-topic refusals ends the chat) | No login, so no per-person identity; privacy and prompt-secrecy refusals are not strikes |
 | Content-filter blocks get their own reply | Prompt Shields blocks `injection_test.txt` with HTTP 400 before the model sees it; the customer gets "please describe your question in your own words", not a fake outage message |
 | Containers for everything, Azure CLI inside the image | Same run commands for every reviewer; no keys |
+| Web UI = Chainlit over a FastAPI backend (HTTP/SSE only) | The UI never imports the agent code; the same API could serve any other front end |
+| Streaming via one optional `on_delta` callback on the gateway port | Streamed turns go through the same code path as normal turns, so every safeguard (content filter, empty reply, tool cap, escalation, strikes) still applies |
+| SQLite session store behind the existing `SessionStore` port | Shows the clean-architecture payoff: one new class in `data/` plus one line in `bootstrap.py` |
 | OpenTelemetry → local Aspire Dashboard for traces | Foundry Tracing needs Application Insights, which this project lacks; OTel is vendor-neutral, so production can export to Application Insights or LangSmith without code changes |
 
 ## Evaluation
@@ -121,7 +140,9 @@ Assumptions and caveats: input tokens grow in long conversations because history
 
 - Function tools only work while our code runs. In the Foundry playground, order lookup and escalation calls get no answer.
 - The brief says GPT-5.1 mini; the project's deployment is `gpt-5-mini`.
-- Sessions are in memory: restarting the CLI starts a new conversation, and verified emails and strike counts are lost. Strikes are per conversation, so a new chat resets them.
+- The CLI keeps sessions in memory (a restart starts a new conversation); the API persists them in SQLite. Strikes are per conversation, so a new chat resets them.
+- The rate limiter is in memory and per API process; several API instances would need a shared store (e.g. Redis).
+- `opentelemetry-*` is pinned to 1.45.0 because Chainlit's telemetry dependency (traceloop-sdk 0.63.1) breaks on 1.46.
 - The backup escalation rule is keyword-based: it ignores negated phrases ("I'm not going to sue") and questions about refunds, but can still miss unusual phrasing; anger detection relies on the model.
 - CLI logs, including errors, go to `logs/app.log`; the terminal only shows replies.
 - Strike detection relies on the exact off-topic sentence the prompt requires; the model occasionally replies with a redirect instead (seen in 2 of 5 eval runs), and then that strike is missed.
@@ -130,7 +151,6 @@ Assumptions and caveats: input tokens grow in long conversations because history
 
 ## What I'd do next
 
-- M2 (planned in [docs/plans/02-m2-plan.md](docs/plans/02-m2-plan.md)): FastAPI backend, Chainlit web UI with streaming, sources and an escalation badge, SQLite sessions, per-conversation rate limiting, structured JSON logs.
 - Groundedness scoring with Foundry's evaluators, and repeated eval runs to measure variability.
 - A topic-gate classifier in front of the agent for cheaper off-topic handling.
 - For larger or scanned document sets: Azure AI Search with Document Intelligence.
@@ -141,3 +161,4 @@ Assumptions and caveats: input tokens grow in long conversations because history
 - Full conversation: [docs/screenshots/conversation.png](docs/screenshots/conversation.png)
 - Full conversation as text (feature tour through the CLI): [docs/screenshots/conversation.txt](docs/screenshots/conversation.txt)
 - Trace with a tool call (Aspire Dashboard): [docs/screenshots/trace-tool-call.png](docs/screenshots/trace-tool-call.png)
+- Web UI with streaming, sources and escalation badge: [docs/screenshots/chainlit.png](docs/screenshots/chainlit.png)
