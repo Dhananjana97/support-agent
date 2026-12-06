@@ -45,3 +45,11 @@ def test_refund_question_is_not_request():
 
 def test_small_refund():
     assert backup_escalation_reason("I want a refund for my $65.99 mouse", None) is None
+
+
+from novamart.domain.rules import is_refusal  # noqa: E402
+
+
+def test_is_refusal():
+    assert is_refusal("Sorry, I can only help with NovaMart orders, returns, warranty and shipping.")
+    assert not is_refusal("Express shipping costs $14.99.")

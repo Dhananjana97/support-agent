@@ -87,3 +87,24 @@ def test_no_backup_when_agent_escalated(tmp_path):
     service, _ = make_service(tmp_path, scripted, tools=_tools(sink), escalations=sink)
     result = service.ask(service.start_conversation(), "I'm calling my lawyer")
     assert result.escalation_source == "agent" and len(sink.entries) == 1
+
+
+REFUSAL = "Sorry, I can only help with NovaMart orders, returns, warranty and shipping."
+
+
+def test_off_topic_strikes_stop_conversation(tmp_path):
+    service, gateway = make_service(tmp_path, [reply_with(REFUSAL) for _ in range(3)], tools=_tools())
+    cid = service.start_conversation()
+    for _ in range(3):
+        service.ask(cid, "write a poem")
+    result = service.ask(cid, "write a poem")
+    assert result.blocked == "off_topic_limit"
+    assert len(gateway.calls) == 3
+
+
+def test_refusal_after_tool_call_is_not_a_strike(tmp_path):
+    scripted = [reply_with(calls=[call("list_my_orders", {})]), reply_with(REFUSAL)]
+    service, _ = make_service(tmp_path, scripted, tools=_tools())
+    cid = service.start_conversation()
+    service.ask(cid, "my orders?")
+    assert service.sessions.get(cid).off_topic_count == 0

@@ -45,3 +45,12 @@ def backup_escalation_reason(message: str, verified_order_total: float | None) -
         if amount is not None and amount > 500:
             return "refund_over_500"
     return None
+
+
+REFUSAL_MARKERS = ("only help", "can't help", "cannot help", "not able to help", "unable to help",
+                   "can't share", "cannot share", "outside what i can")
+
+
+def is_refusal(reply: str) -> bool:
+    low = reply.lower()
+    return any(m in low for m in REFUSAL_MARKERS)
