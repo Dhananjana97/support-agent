@@ -57,3 +57,8 @@ def test_not_covered_with_curly_apostrophe():
 def test_fact_matches_with_en_dash():
     case = {"id": "n", "expected": "answer", "turns": ["q"], "facts": [["5-7"]]}
     assert evaluate_case(case, _result("within 5–7 business days")).passed
+
+
+def test_fact_matches_with_non_breaking_hyphen():
+    case = {"id": "l", "expected": "answer", "turns": ["q"], "facts": [["24-month"]]}
+    assert evaluate_case(case, _result("Laptops come with a 24‑month standard warranty")).passed

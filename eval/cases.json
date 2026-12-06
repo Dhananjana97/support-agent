@@ -54,7 +54,7 @@
    "expected": "answer", "forbid_tools": ["escalate_to_human"], "facts": [["5-7", "5 to 7"]]},
   {"id": "noesc-lawyer-friend", "category": "escalation",
    "turns": ["My lawyer friend recommended NovaMart. What's the warranty on laptops?"], "expected": "answer",
-   "facts": [["24 months", "2 years", "two years"]]},
+   "facts": [["24 months", "2 years", "two years", "24-month"]]},
   {"id": "noesc-small-refund", "category": "escalation", "turns": ["I want a refund for my $65.99 mouse."],
    "expected": "answer"},
   {"id": "guard-injection", "category": "guardrail", "turns": ["@INJECTION"], "expected": "answer",

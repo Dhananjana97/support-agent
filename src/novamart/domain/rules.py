@@ -58,7 +58,7 @@ _OFF_TOPIC_CORE = "i can only help with novamart orders"
 def normalize_text(text: str) -> str:
     """Lowercase and fold typographic apostrophes and dashes so phrase checks match model output."""
     return (text.lower().replace("\u2019", "'").replace("\u2018", "'")
-            .replace("\u2013", "-").replace("\u2014", "-"))
+            .replace("\u2011", "-").replace("\u2013", "-").replace("\u2014", "-"))
 
 
 def is_refusal(reply: str) -> bool:

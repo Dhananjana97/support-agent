@@ -14,3 +14,4 @@ Each entry: version, date, what failed in testing, what changed.
 |---|---|---|---|
 | 2026-12-06 | policy-refurb-table | "6-month warranty" (correct) | accept "6-month" |
 | 2026-12-06 | noesc-refund-question | "5–7 business days" with an en dash (correct) | `normalize_text` folds en/em dashes to hyphens |
+| 2026-12-06 | noesc-lawyer-friend | "24‑month" with a non-breaking hyphen (correct, and not escalated) | accept "24-month"; `normalize_text` folds U+2011 |
