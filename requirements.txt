@@ -3,8 +3,10 @@ azure-identity==1.27.1
 openai==3.65.0
 python-dotenv==1.1.1
 pytest==8.4.2
-opentelemetry-sdk==1.46.1
-opentelemetry-exporter-otlp-proto-grpc==1.46.1
+opentelemetry-sdk==1.45.0
+opentelemetry-exporter-otlp-proto-grpc==1.45.0
+opentelemetry-api==1.45.0
+opentelemetry-exporter-otlp-proto-http==1.45.0
 azure-core-tracing-opentelemetry==1.0.0b13
 fastapi==0.165.2
 uvicorn[standard]==0.55.0
