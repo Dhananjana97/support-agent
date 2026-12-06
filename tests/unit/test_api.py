@@ -34,3 +34,17 @@ def test_rate_limit(tmp_path):
 
 def test_health(tmp_path):
     assert _client(tmp_path, []).get("/health").json() == {"status": "ok"}
+
+
+def test_stream_endpoint(tmp_path):
+    client = _client(tmp_path, [reply_with("Hi there")])
+    cid = client.post("/conversations").json()["conversation_id"]
+    with client.stream("POST", f"/conversations/{cid}/messages/stream", json={"message": "Hi"}) as resp:
+        assert resp.headers["content-type"].startswith("text/event-stream")
+        lines = [l for l in resp.iter_lines() if l.startswith("data: ")]
+    assert lines[0] == 'data: {"type": "delta", "text": "Hi "}'
+    assert lines[-1].startswith('data: {"type": "done"')
+
+
+def test_stream_endpoint_unknown_conversation(tmp_path):
+    assert _client(tmp_path, []).post("/conversations/nope/messages/stream", json={"message": "Hi"}).status_code == 404

@@ -94,3 +94,22 @@ def test_missing_tool_output_400_raises_missing_tool_output(tmp_path):
     with pytest.raises(MissingToolOutput) as info:
         gateway.respond("conv_1", "try again")
     assert info.value.call_id == "call_t4IBqb7GYymwYXEhUoOCxhoi"
+
+
+from tests.fakes import stream_events  # noqa: E402
+
+
+def test_respond_with_on_delta_streams_and_returns_final(tmp_path):
+    raw = response(message("Hi there", files=["shipping_faq.docx"]), text="Hi there")
+    client = FakeOpenAI([stream_events(raw, ["Hi ", "there"])])
+    pieces = []
+    result = FoundryAgentGateway(client, make_settings(tmp_path)).respond("conv_1", "Hi", on_delta=pieces.append)
+    assert pieces == ["Hi ", "there"]
+    assert result.text == "Hi there" and result.sources == ("shipping_faq.docx",)
+    assert client.responses.calls[0]["stream"] is True
+
+
+def test_respond_without_on_delta_does_not_stream(tmp_path):
+    client = FakeOpenAI([response(text="ok")])
+    FoundryAgentGateway(client, make_settings(tmp_path)).respond("conv_1", "Hi")
+    assert "stream" not in client.responses.calls[0]

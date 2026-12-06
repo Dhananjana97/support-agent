@@ -65,17 +65,31 @@ class FoundryAgentGateway:
     def start_conversation(self) -> str:
         return self.client.conversations.create().id
 
-    def respond(self, conversation_id: str, message: str,
-                pending_outputs: list[tuple[str, dict]] = ()) -> AgentResponse:
+    def respond(self, conversation_id: str, message: str, pending_outputs: list[tuple[str, dict]] = (),
+                on_delta=None) -> AgentResponse:
         input_ = message
         if pending_outputs:
             input_ = _output_items(pending_outputs) + [{"role": "user", "content": message}]
-        return to_agent_response(self._create(conversation_id, input_))
+        return self._run(conversation_id, input_, on_delta)
 
-    def submit_tool_outputs(self, conversation_id: str, outputs: list[tuple[str, dict]]) -> AgentResponse:
-        return to_agent_response(self._create(conversation_id, _output_items(outputs)))
+    def submit_tool_outputs(self, conversation_id: str, outputs: list[tuple[str, dict]],
+                            on_delta=None) -> AgentResponse:
+        return self._run(conversation_id, _output_items(outputs), on_delta)
 
-    def _create(self, conversation_id: str, input_):
+    def _run(self, conversation_id: str, input_, on_delta) -> AgentResponse:
+        if on_delta is None:
+            return to_agent_response(self._create(conversation_id, input_))
+        final = None
+        for event in self._create(conversation_id, input_, stream=True):
+            if event.type == "response.output_text.delta":
+                on_delta(event.delta)
+            elif event.type == "response.completed":
+                final = event.response
+        if final is None:
+            raise RuntimeError("stream ended without response.completed")
+        return to_agent_response(final)
+
+    def _create(self, conversation_id: str, input_, stream: bool = False):
         kwargs = dict(
             conversation=conversation_id,
             input=input_,
@@ -84,6 +98,8 @@ class FoundryAgentGateway:
         )
         if self.settings.include_search_results:
             kwargs["include"] = ["file_search_call.results"]
+        if stream:
+            kwargs["stream"] = True
         try:
             return self.client.responses.create(**kwargs)
         except Exception as exc:

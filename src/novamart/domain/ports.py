@@ -1,6 +1,7 @@
 """Interfaces the domain depends on. The data layer implements them."""
 from __future__ import annotations
 
+from collections.abc import Callable
 from typing import Protocol
 
 from novamart.domain.models import AgentResponse, Order, SessionState
@@ -23,6 +24,8 @@ class EventSink(Protocol):
 
 class AgentGateway(Protocol):
     def start_conversation(self) -> str: ...
-    def respond(self, conversation_id: str, message: str,
-                pending_outputs: list[tuple[str, dict]] = ()) -> AgentResponse: ...
-    def submit_tool_outputs(self, conversation_id: str, outputs: list[tuple[str, dict]]) -> AgentResponse: ...
+    # on_delta: optional callback receiving reply text pieces as they stream in (M2 streaming).
+    def respond(self, conversation_id: str, message: str, pending_outputs: list[tuple[str, dict]] = (),
+                on_delta: Callable[[str], None] | None = None) -> AgentResponse: ...
+    def submit_tool_outputs(self, conversation_id: str, outputs: list[tuple[str, dict]],
+                            on_delta: Callable[[str], None] | None = None) -> AgentResponse: ...

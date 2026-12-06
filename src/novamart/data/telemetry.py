@@ -83,16 +83,29 @@ class TracedSupportService:
     def start_conversation(self) -> str:
         return self.inner.start_conversation()
 
-    def ask(self, conversation_id: str, message: str):
+    def ask(self, conversation_id: str, message: str, on_delta=None):
         with self.tracer.start_as_current_span("customer turn") as span:
             span.set_attribute("novamart.conversation_id", conversation_id)
-            result = self.inner.ask(conversation_id, message)
-            span.set_attribute("novamart.escalated", result.escalated)
-            span.set_attribute("novamart.escalation_source", result.escalation_source or "")
-            span.set_attribute("novamart.blocked", result.blocked or "")
-            span.set_attribute("novamart.error", result.error or "")
-            span.set_attribute("novamart.sources", ",".join(result.sources))
-            span.set_attribute("novamart.tool_calls", len(result.tool_calls))
-            span.set_attribute("gen_ai.usage.input_tokens", result.usage["input_tokens"])
-            span.set_attribute("gen_ai.usage.output_tokens", result.usage["output_tokens"])
+            result = self.inner.ask(conversation_id, message, on_delta)
+            self._annotate(span, result)
             return result
+
+    def ask_stream(self, conversation_id: str, message: str):
+        with self.tracer.start_as_current_span("customer turn") as span:
+            span.set_attribute("novamart.conversation_id", conversation_id)
+            span.set_attribute("novamart.streamed", True)
+            for event in self.inner.ask_stream(conversation_id, message):
+                if event["type"] == "done":
+                    self._annotate(span, event["result"])
+                yield event
+
+    @staticmethod
+    def _annotate(span, result) -> None:
+        span.set_attribute("novamart.escalated", result.escalated)
+        span.set_attribute("novamart.escalation_source", result.escalation_source or "")
+        span.set_attribute("novamart.blocked", result.blocked or "")
+        span.set_attribute("novamart.error", result.error or "")
+        span.set_attribute("novamart.sources", ",".join(result.sources))
+        span.set_attribute("novamart.tool_calls", len(result.tool_calls))
+        span.set_attribute("gen_ai.usage.input_tokens", result.usage["input_tokens"])
+        span.set_attribute("gen_ai.usage.output_tokens", result.usage["output_tokens"])

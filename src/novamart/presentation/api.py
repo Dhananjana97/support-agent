@@ -1,9 +1,11 @@
 """HTTP API (presentation layer) over SupportService."""
 from __future__ import annotations
 
+import json
 from dataclasses import asdict
 
 from fastapi import FastAPI, HTTPException
+from fastapi.responses import StreamingResponse
 from pydantic import BaseModel
 
 from novamart.domain.models import TurnResult
@@ -45,6 +47,18 @@ def create_app(service, limiter: SlidingWindowLimiter | None = None) -> FastAPI:
     def send(cid: str, body: MessageIn) -> dict:
         check(cid)
         return to_public(service.ask(cid, body.message))
+
+    @app.post("/conversations/{cid}/messages/stream")
+    def send_stream(cid: str, body: MessageIn) -> StreamingResponse:
+        check(cid)
+
+        def events():
+            for event in service.ask_stream(cid, body.message):
+                if event["type"] == "done":
+                    event = {"type": "done", "result": to_public(event["result"])}
+                yield f"data: {json.dumps(event)}\n\n"
+
+        return StreamingResponse(events(), media_type="text/event-stream")
 
     app.state.check = check
     app.state.service = service

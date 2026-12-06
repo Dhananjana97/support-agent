@@ -19,21 +19,26 @@ class FakeGateway:
         self._count += 1
         return f"conv_{self._count}"
 
-    def respond(self, conversation_id, message, pending_outputs=()):
+    def respond(self, conversation_id, message, pending_outputs=(), on_delta=None):
         if pending_outputs:
             self.calls.append(("respond", conversation_id, message, list(pending_outputs)))
         else:
             self.calls.append(("respond", conversation_id, message))
-        return self._next()
+        return self._next(on_delta)
 
-    def submit_tool_outputs(self, conversation_id, outputs):
+    def submit_tool_outputs(self, conversation_id, outputs, on_delta=None):
         self.calls.append(("tools", conversation_id, outputs))
-        return self._next()
+        return self._next(on_delta)
 
-    def _next(self):
+    def _next(self, on_delta=None):
         item = self.scripted.pop(0)
         if isinstance(item, Exception):
             raise item
+        if on_delta is not None and item.text:
+            # Stream the reply in word-sized pieces, like the real gateway would.
+            words = item.text.split(" ")
+            for i, word in enumerate(words):
+                on_delta(word + (" " if i < len(words) - 1 else ""))
         return item
 
 
@@ -109,3 +114,10 @@ def make_settings(tmp_path: Path, **overrides) -> Settings:
     )
     values.update(overrides)
     return Settings(**values)
+
+
+def stream_events(resp, chunks):
+    """Raw OpenAI streaming events: text deltas, then response.completed."""
+    events = [SimpleNamespace(type="response.output_text.delta", delta=c) for c in chunks]
+    events.append(SimpleNamespace(type="response.completed", response=resp))
+    return events
