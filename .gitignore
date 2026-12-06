@@ -5,5 +5,5 @@ __pycache__/
 .pytest_cache/
 /logs/
 /data/
-.chainlit/
+.chainlit/translations/
 .files/
