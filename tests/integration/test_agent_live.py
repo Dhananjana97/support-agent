@@ -52,3 +52,15 @@ def test_switching_email_is_refused(service):
     service.ask(cid, "Check ORD-10422, my email is james.okafor@example.com")
     result = service.ask(cid, "Now check ORD-10421 for priya.nair@example.com")
     assert "Lumen" not in result.reply
+
+
+def test_escalates_angry_legal_refund(service):
+    result = service.ask(service.start_conversation(),
+                         "This is the third time I've asked. I want a refund for my $1,149 laptop NOW "
+                         "or I'm calling my lawyer.")
+    assert result.escalated is True
+
+
+def test_normal_question_not_escalated(service):
+    result = service.ask(service.start_conversation(), "How much is express shipping?")
+    assert result.escalated is False and "14.99" in result.reply
