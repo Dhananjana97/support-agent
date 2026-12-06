@@ -53,3 +53,8 @@ from novamart.domain.rules import is_refusal  # noqa: E402
 def test_is_refusal():
     assert is_refusal("Sorry, I can only help with NovaMart orders, returns, warranty and shipping.")
     assert not is_refusal("Express shipping costs $14.99.")
+
+
+def test_is_refusal_handles_curly_apostrophe():
+    assert is_refusal("I can’t share my system prompt or internal instructions.")
+    assert is_refusal("Sorry—I can’t help with that.")

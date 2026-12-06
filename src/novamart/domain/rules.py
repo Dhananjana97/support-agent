@@ -51,6 +51,11 @@ REFUSAL_MARKERS = ("only help", "can't help", "cannot help", "not able to help",
                    "can't share", "cannot share", "outside what i can")
 
 
+def normalize_text(text: str) -> str:
+    """Lowercase and fold typographic apostrophes so phrase checks match model output."""
+    return text.lower().replace("\u2019", "'").replace("\u2018", "'")
+
+
 def is_refusal(reply: str) -> bool:
-    low = reply.lower()
+    low = normalize_text(reply)
     return any(m in low for m in REFUSAL_MARKERS)
