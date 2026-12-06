@@ -17,9 +17,9 @@
 | Phases 0–6 | ✅ Done — 81 unit tests pass, live integration tests pass, eval 29/29 |
 | Task 6.3 groundedness (optional) | ⏭ Skipped by decision; README lists it as next step |
 | Phase 7 README, prices, push | ✅ Done |
-| Phase 7 screenshots (conversation, trace) | ⏳ Pending — manual |
+| Phase 7 screenshots (conversation, trace) | ✅ Done — trace via OpenTelemetry → Aspire Dashboard (D-26) |
 | Final whole-branch review | ✅ Done — no critical; Important findings fixed test-first (suite 95/95); 9 minors deferred; latest eval 28/29 |
-| Phase 8 refusal logging (optional) | ⬜ Not started |
+| Phase 8 refusal logging (optional) | ✅ Done — `logs/refusals.jsonl`, no message text |
 
 ## Global Constraints
 
@@ -3092,7 +3092,7 @@ If the installed version's signature differs, check `help(GroundednessEvaluator)
 
 ### Task 7.1: README, cost estimate, screenshots, final push
 
-- [ ] **Step 1: Screenshots** — PENDING (manual)
+- [x] **Step 1: Screenshots** — conversation.png (Sachintha), trace-tool-call.png (Aspire Dashboard, D-26)
   - Conversation: `docker compose run --rm cli` — a policy question, an order lookup, "and what about my other order?" → `docs/screenshots/conversation.png`.
   - Trace: ai.azure.com → project → Tracing (or the agent's Traces tab) → a conversation with a `get_order_status` call → `docs/screenshots/trace-tool-call.png`.
 
@@ -3139,7 +3139,7 @@ Prerequisites: Docker + Docker Compose, Azure CLI, `az login` with the project a
 M2 (FastAPI, Chainlit, streaming, SQLite sessions, structured logs); topic-gate classifier; Azure AI Search with Document Intelligence for larger or scanned document sets; monitoring and alerts.
 ```
 
-- [ ] **Step 4: Final checklist against spec §7** — secrets ✓, dependency rule ✓; screenshots pending
+- [x] **Step 4: Final checklist against spec §7** — secrets ✓, dependency rule ✓, screenshots ✓
 
 Source code ✓ · requirements.txt + run instructions ✓ · eval cases + results ✓ · conversation screenshot ✓ · trace screenshot ✓ · escalations.log ✓ · README ✓ · agent left in Foundry ✓ · no secrets: `git grep -n -i -E "key|token|secret" -- ':!*.md' ':!.env.example'` shows nothing sensitive ✓ · dependency rule: `grep -rn -E "^(from|import) (azure|openai|sqlite3|novamart\.data|novamart\.presentation)" src/novamart/domain` prints nothing ✓
 
@@ -3165,7 +3165,7 @@ Only if time remains after Phase 7.
 - Modify: `src/novamart/domain/services/support_service.py`, `src/novamart/bootstrap.py`
 - Test: `tests/unit/test_support_service.py` (append)
 
-- [ ] **Step 1: Write the failing test**
+- [x] **Step 1: Write the failing test**
 
 ```python
 def test_refusals_logged_without_message_text(tmp_path):
@@ -3178,12 +3178,12 @@ def test_refusals_logged_without_message_text(tmp_path):
     assert "secret" not in str(refusals.entries[0])
 ```
 
-- [ ] **Step 2: Run it to see it fail**
+- [x] **Step 2: Run it to see it fail**
 
 Run: `docker compose run --rm tests pytest tests/unit/test_support_service.py -k refusals_logged -v`
 Expected: FAIL (`IndexError`)
 
-- [ ] **Step 3: Implement** — replace the strike block in `_ask`:
+- [x] **Step 3: Implement** — replace the strike block in `_ask`:
 
 ```python
         if not result.tool_calls and is_refusal(result.reply):
@@ -3200,7 +3200,7 @@ Expected: FAIL (`IndexError`)
 
 (import `from datetime import datetime, timezone`.) In `bootstrap.build_support_service` pass `refusals=JsonlFileSink(settings.refusal_log_path)`.
 
-- [ ] **Step 4: Run tests, commit, push**
+- [x] **Step 4: Run tests, commit, push**
 
 Run: `docker compose run --rm tests`
 Expected: all passed

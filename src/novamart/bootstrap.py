@@ -29,5 +29,6 @@ def build_support_service(settings: Settings):
         settings=settings,
         tools=tools,
         escalations=tools.escalations,
+        refusals=JsonlFileSink(settings.refusal_log_path),
     )
     return TracedSupportService(service, tracer) if tracer else service

@@ -14,11 +14,11 @@ Prerequisites: Docker with Docker Compose, Azure CLI, and `az login` with the ac
 2. `docker compose build`
 3. `docker compose run --rm setup` — creates or reuses the vector store and publishes a new version of the agent `novamart-support-agent`
 4. `docker compose run --rm cli` — chat in the terminal (type `exit` to quit)
-5. `docker compose run --rm tests` — 102 offline unit tests
+5. `docker compose run --rm tests` — 103 offline unit tests
 6. `docker compose run --rm integration` — live tests against the Foundry project
 7. `docker compose run --rm eval` — evaluation, writes `eval/results/`
 
-Escalations are appended to [escalations.log](escalations.log) (one JSON object per line).
+Escalations are appended to [escalations.log](escalations.log) (one JSON object per line). Off-topic refusals (strikes) are logged to `logs/refusals.jsonl` with the strike number and message length only, never the message text.
 
 ### See traces (OpenTelemetry → Aspire Dashboard)
 

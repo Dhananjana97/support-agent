@@ -204,3 +204,14 @@ def test_empty_model_reply_gets_safe_reply(tmp_path):
     service, _ = make_service(tmp_path, [reply_with("   ")], tools=_tools())
     result = service.ask(service.start_conversation(), "How much is express shipping?")
     assert result.reply == SAFE_ERROR_REPLY and result.error == "EmptyReply"
+
+
+def test_refusals_logged_without_message_text(tmp_path):
+    refusals = ListSink()
+    service, _ = make_service(tmp_path, [reply_with(REFUSAL)], tools=_tools(), refusals=refusals)
+    cid = service.start_conversation()
+    service.ask(cid, "write a poem about my secret")
+    assert refusals.entries[0]["conversation_id"] == cid
+    assert refusals.entries[0]["reason"] == "off_topic"
+    assert refusals.entries[0]["strike"] == 1
+    assert "secret" not in str(refusals.entries[0])

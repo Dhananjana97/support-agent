@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import json
 import logging
+from datetime import datetime, timezone
 
 from novamart.config import Settings
 from novamart.domain.limits import check_input
@@ -87,6 +88,14 @@ class SupportService:
         self._apply_escalation(message, session, result)
         if not result.tool_calls and is_off_topic_refusal(result.reply):
             session.off_topic_count += 1
+            if self.refusals is not None:
+                self.refusals.record({
+                    "timestamp": datetime.now(timezone.utc).isoformat(),
+                    "conversation_id": session.conversation_id,
+                    "reason": "off_topic",
+                    "strike": session.off_topic_count,
+                    "message_chars": len(message),
+                })
         return result
 
     def _apply_escalation(self, message: str, session: SessionState, result: TurnResult) -> None:
