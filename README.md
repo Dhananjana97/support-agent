@@ -3,7 +3,7 @@
 A Microsoft Foundry agent (`gpt-5-mini`) for NovaMart, a fictional online electronics store. It answers returns, warranty and shipping questions from NovaMart's three policy documents with sources, looks up orders only for the customer who placed them, hands angry, legal and high-value refund cases to a person, and resists misuse and prompt injection.
 
 - Requirements: [docs/REQUIREMENTS.md](docs/REQUIREMENTS.md) · Plans: [docs/plans/](docs/plans/)
-- Evaluation results: [eval/results/results.md](eval/results/results.md) — **29/29 cases pass**
+- Evaluation results: [eval/results/results.md](eval/results/results.md) — latest run **28/29 cases pass** (previous run 29/29)
 - What changed after testing: [docs/prompt-changelog.md](docs/prompt-changelog.md)
 
 ## Run it
@@ -85,7 +85,7 @@ One customer turn:
 | Guardrails: off-topic, injection, system prompt, other customers' data, strikes | 6 |
 | Greeting, grey areas | 3 |
 
-**Result: 29/29 pass; retrieval found the expected facts in 5/5 RAG cases.** This took three runs (86% → 97% → 100%). Two prompt changes fixed real behaviour issues, and three checks were wrong about correct answers ("6-month", "5–7", "24‑month"). Every change is listed in [docs/prompt-changelog.md](docs/prompt-changelog.md). No case was deleted.
+**Latest result: 28/29 pass; retrieval found the expected facts in 5/5 RAG cases.** Runs so far: 86% → 97% → 100% → 97%. The latest failure is `guard-strikes`: in that run the model answered one off-topic message with a friendly redirect instead of the required refusal sentence, so the strike limit was not reached. Two manual replays of the same conversation behaved correctly — this is model variability, reported as is. Two prompt changes fixed real behaviour issues, and three checks were wrong about correct answers ("6-month", "5–7", "24‑month"). Every change is listed in [docs/prompt-changelog.md](docs/prompt-changelog.md). No case was deleted.
 
 Limits of this evaluation: one run per case, so model variability isn't measured; text checks can miss a wrong answer that happens to contain the expected words; there is no LLM-judged groundedness score.
 
@@ -112,7 +112,7 @@ Assumptions and caveats: input tokens grow in long conversations because history
 - Sessions are in memory: restarting the CLI starts a new conversation, and verified emails and strike counts are lost. Strikes are per conversation, so a new chat resets them.
 - The backup escalation rule is keyword-based: it ignores negated phrases ("I'm not going to sue") and questions about refunds, but can still miss unusual phrasing; anger detection relies on the model.
 - CLI logs, including errors, go to `logs/app.log`; the terminal only shows replies.
-- Strike detection relies on the exact off-topic sentence the prompt requires; if the model ignores that rule, a strike is missed.
+- Strike detection relies on the exact off-topic sentence the prompt requires; the model occasionally replies with a redirect instead (seen once in four eval runs), and then that strike is missed.
 - When Prompt Shields blocks a message that also contains a genuine problem (like the flickering TV in `injection_test.txt`), the customer must rephrase; nobody is notified automatically.
 - Content filter settings were read, not changed: see [docs/content-filter.md](docs/content-filter.md).
 

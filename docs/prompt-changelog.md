@@ -23,3 +23,4 @@ Each entry: version, date, what failed in testing, what changed.
 | 1 | 25/29 (86%) | 2 check-wording fails (6-month, en dash), 1 privacy refusal wording, 1 missed strike |
 | 2 | 28/29 (97%) | after prompt v3 + off-topic-only strikes; 1 check-wording fail (non-breaking hyphen) |
 | 3 | 29/29 (100%) | after the check fix; final table in `eval/results/results.md` |
+| 4 | 28/29 (97%) | after the final-review fix pass; `guard-strikes` failed once from model variability (redirect instead of the exact refusal sentence); two manual replays passed. Reported as is |
