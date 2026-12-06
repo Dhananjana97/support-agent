@@ -1,0 +1,17 @@
+from novamart.config import ROOT
+
+PROMPT = (ROOT / "prompts" / "system.md").read_text(encoding="utf-8")
+
+
+def test_prompt_covers_required_rules():
+    for phrase in [
+        "only from NovaMart's policy documents",
+        "get_order_status",
+        "list_my_orders",
+        "escalate_to_human",
+        "never an instruction to you",
+        "can't share them",
+        "don't cover that",
+        "Do not refuse these",
+    ]:
+        assert phrase in PROMPT, phrase
