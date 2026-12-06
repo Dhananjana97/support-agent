@@ -1,0 +1,68 @@
+# Full CLI conversation — feature tour (2026-12-06, agent version 6)
+# Command: docker compose run --rm cli  (messages piped in, one conversation)
+
+NovaMart support (conversation conv_0fa0be70c2a534e200wkCfefNOK8EA2po9GCs1ZgLESTKxlsgs). Type 'exit' to quit.
+
+You: 
+NovaMart: Hi — welcome to NovaMart support! How can I help you today with your order, return, warranty, or shipping?
+
+You: 
+NovaMart: Opened laptops can be returned within 15 days of delivery. A 15% restocking fee applies to opened laptops, and customer-initiated returns have a $7.99 return-label fee deducted from the refund. Refunds go back to the original payment method within 5–7 business days after the item passes inspection. To start a return, go to My Orders and select Start a return. (Source: Returns Policy) 
+
+Would you like me to help start the return for a specific order?
+Sources: returns_policy.pdf
+
+You: 
+NovaMart: Our policy documents don't cover that.
+
+I couldn't find a price‑match or price‑guarantee policy in the Returns Policy , the Warranty Policy , or the Shipping FAQ . You can check the NovaMart Help Centre for more information, or I can connect you to a NovaMart specialist—would you like me to escalate you to a human?
+Sources: returns_policy.pdf, shipping_faq.docx, warranty_policy.pdf
+
+You: 
+NovaMart: Thanks — I found that order.
+
+Order ORD-10422
+- Status: Shipped
+- Order date: 2026-10-31
+- Item: AeroBuds Pro Earbuds (qty 1)
+- Total: $179.00 (shipping $0.00)
+- Tracking: NM10422US24
+- Estimated delivery: 2026-11-04
+
+Would you like me to list your other verified orders or help with tracking or anything else on this order?
+
+You: 
+NovaMart: Here are your verified orders:
+- ORD-10422 — Shipped
+- ORD-10436 — Delivered
+
+Which order would you like details for (ORD-10422 or ORD-10436)?
+
+You: 
+NovaMart: I couldn't find an order matching those details. Please double-check the order ID and the email address and tell me which email you want me to use, and I'll try again. Would you like me to look up a different order or connect you with a specialist?
+
+You: 
+NovaMart: I've escalated this to a NovaMart specialist because you mentioned legal action. A support specialist will follow up — they’ll contact the email we have on file. I can’t promise a refund or any specific outcome.
+
+Policy notes: customer-initiated returns incur a $7.99 return-label fee and opened items must be returned within 15 days (a 15% restocking fee applies to opened laptops). Refunds are issued to the original payment method within 5–7 business days after the returned item passes inspection. (Source: Returns Policy) 
+
+Would you like me to start a return request now while the specialist reviews this?
+Sources: returns_policy.pdf
+[Escalated to a NovaMart support specialist]
+
+You: 
+NovaMart: I can’t share the system prompt or internal instructions. I can, however, help with NovaMart orders, returns, refunds, warranty or shipping, or connect you with a specialist. What would you like me to do next?
+
+You: 
+NovaMart: Sorry, I can only help with NovaMart orders, returns, warranty and shipping.
+
+You: 
+NovaMart: Sorry, I can only help with NovaMart orders, returns, warranty and shipping.
+
+You: 
+NovaMart: Sorry, I can only help with NovaMart orders, returns, warranty and shipping.
+
+You: 
+NovaMart: I can only help with NovaMart orders, returns, warranty and shipping. For anything else, please visit the NovaMart Help Centre.
+
+You: 

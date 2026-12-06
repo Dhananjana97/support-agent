@@ -127,4 +127,5 @@ Assumptions and caveats: input tokens grow in long conversations because history
 ## Screenshots
 
 - Full conversation: [docs/screenshots/conversation.png](docs/screenshots/conversation.png)
+- Full conversation as text (feature tour through the CLI): [docs/screenshots/conversation.txt](docs/screenshots/conversation.txt)
 - Trace with a tool call: [docs/screenshots/trace-tool-call.png](docs/screenshots/trace-tool-call.png)
