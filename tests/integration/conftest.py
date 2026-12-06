@@ -1,0 +1,24 @@
+import pytest
+from dotenv import load_dotenv
+
+from novamart.config import load_settings
+from novamart.data.foundry.clients import build_openai_client, build_project_client
+
+load_dotenv()
+
+
+@pytest.fixture(scope="session")
+def settings():
+    return load_settings()
+
+
+@pytest.fixture(scope="session")
+def project_client(settings):
+    with build_project_client(settings) as client:
+        yield client
+
+
+@pytest.fixture(scope="session")
+def openai_client(project_client, settings):
+    with build_openai_client(project_client, settings) as client:
+        yield client
