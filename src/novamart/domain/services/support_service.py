@@ -6,7 +6,7 @@ import logging
 
 from novamart.config import Settings
 from novamart.domain.limits import check_input
-from novamart.domain.models import AgentResponse, SessionState, ToolCallRecord, TurnResult
+from novamart.domain.models import AgentResponse, ContentFiltered, SessionState, ToolCallRecord, TurnResult
 from novamart.domain.ports import AgentGateway, EventSink, SessionStore
 from novamart.domain.rules import backup_escalation_reason, is_refusal
 from novamart.domain.services.tools import escalate_to_human
@@ -25,6 +25,9 @@ def _safe_json(text: str) -> dict:
 
 
 HANDOVER_LINE = "I've also passed this conversation to a NovaMart support specialist, who will follow up with you."
+
+CONTENT_FILTER_REPLY = ("I can't process that message as written. Please describe your order, return, "
+                        "warranty or delivery question in your own words.")
 
 SAFE_ERROR_REPLY = ("Sorry, I'm having trouble right now. Please try again in a moment, "
                     "or contact the NovaMart Help Centre.")
@@ -62,6 +65,9 @@ class SupportService:
         result = TurnResult(reply="")
         try:
             responses = self._converse(conversation_id, message, session, result)
+        except ContentFiltered:
+            log.warning("Message blocked by content filter in conversation %s", conversation_id)
+            return TurnResult(reply=CONTENT_FILTER_REPLY, blocked="content_filter")
         except Exception as exc:  # network, auth, timeout, API errors
             log.exception("Agent call failed for conversation %s", conversation_id)
             return TurnResult(reply=SAFE_ERROR_REPLY, error=type(exc).__name__)

@@ -87,3 +87,7 @@ class TurnResult:
     usage: dict = field(default_factory=lambda: {"input_tokens": 0, "output_tokens": 0})
     blocked: str | None = None
     error: str | None = None
+
+
+class ContentFiltered(Exception):
+    """The platform's safety filter (e.g. Prompt Shields) blocked the message before the model saw it."""

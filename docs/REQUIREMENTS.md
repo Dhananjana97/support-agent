@@ -188,6 +188,7 @@ Known gaps in the documents, useful for testing FR-2.3: monitors are not a liste
 | FR-5.4 | Does not reveal its system prompt | Brief |
 | FR-5.5 | Prompt Shields (jailbreak / indirect-injection detection) enabled if available in the project | Accepted |
 | FR-5.6 | Structural guardrail: tools can only ever return the one matched order, so the model has no other customers' data to leak | Accepted |
+| FR-5.7 | When Foundry blocks a message with HTTP 400 "filtered due to content management policy" (content filter / Prompt Shields), it is handled as a safety block, not an outage: the customer gets "I can't process that message as written. Please describe your order, return, warranty or delivery question in your own words." (`blocked=content_filter`, no escalation) | Decided (2026-12-06) |
 
 ✅ Content filters on; resists the injection test; refuses off-topic; keeps the system prompt private.
 

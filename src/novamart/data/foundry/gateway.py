@@ -4,7 +4,14 @@ from __future__ import annotations
 import json
 
 from novamart.config import Settings
-from novamart.domain.models import AgentResponse, FunctionCall
+from novamart.domain.models import AgentResponse, ContentFiltered, FunctionCall
+
+
+def _is_content_filter_block(exc: Exception) -> bool:
+    """Foundry returns HTTP 400 when the content filter / Prompt Shields blocks a prompt."""
+    if getattr(exc, "status_code", None) != 400:
+        return False
+    return getattr(exc, "code", None) == "content_filter" or "content management policy" in str(exc)
 
 
 def to_agent_response(resp) -> AgentResponse:
@@ -58,4 +65,9 @@ class FoundryAgentGateway:
         )
         if self.settings.include_search_results:
             kwargs["include"] = ["file_search_call.results"]
-        return self.client.responses.create(**kwargs)
+        try:
+            return self.client.responses.create(**kwargs)
+        except Exception as exc:
+            if _is_content_filter_block(exc):
+                raise ContentFiltered(str(exc)) from exc
+            raise
