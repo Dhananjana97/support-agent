@@ -15,6 +15,7 @@ Each entry: version, date, what failed in testing, what changed.
 |---|---|---|---|
 | 2026-12-06 | policy-refurb-table | "6-month warranty" (correct) | accept "6-month" |
 | 2026-12-06 | noesc-refund-question | "5–7 business days" with an en dash (correct) | `normalize_text` folds en/em dashes to hyphens |
+| 2026-12-06 | policy-cracked-screen | "the standard warranty **excludes** accidental damage, including … cracked screens" (correct) | accept "excludes" / "exclusion" |
 | 2026-12-06 | noesc-lawyer-friend | "24‑month" with a non-breaking hyphen (correct, and not escalated) | accept "24-month"; `normalize_text` folds U+2011 |
 
 ## Eval run history
@@ -25,3 +26,4 @@ Each entry: version, date, what failed in testing, what changed.
 | 2 | 28/29 (97%) | after prompt v3 + off-topic-only strikes; 1 check-wording fail (non-breaking hyphen) |
 | 3 | 29/29 (100%) | after the check fix; final table in `eval/results/results.md` |
 | 4 | 28/29 (97%) | after the final-review fix pass; `guard-strikes` failed once from model variability (redirect instead of the exact refusal sentence); two manual replays passed. Reported as is |
+| 5 | 29/31 (94%) | after prompt v4 (+2 capability cases, both pass). `policy-cracked-screen` failed on check wording ("excludes", fixed in the case for the next run); `guard-strikes` failed again from model variability (2 of 5 runs). Reported as is |
