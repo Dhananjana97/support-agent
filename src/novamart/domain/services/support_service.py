@@ -8,7 +8,7 @@ from novamart.config import Settings
 from novamart.domain.limits import check_input
 from novamart.domain.models import AgentResponse, ContentFiltered, SessionState, ToolCallRecord, TurnResult
 from novamart.domain.ports import AgentGateway, EventSink, SessionStore
-from novamart.domain.rules import backup_escalation_reason, is_refusal
+from novamart.domain.rules import backup_escalation_reason, is_off_topic_refusal
 from novamart.domain.services.tools import escalate_to_human
 
 log = logging.getLogger(__name__)
@@ -75,7 +75,7 @@ class SupportService:
         result.sources = sorted({s for r in responses for s in r.sources})
         result.retrieved_chunks = [c for r in responses for c in r.chunks]
         self._apply_escalation(message, session, result)
-        if not result.tool_calls and is_refusal(result.reply):
+        if not result.tool_calls and is_off_topic_refusal(result.reply):
             session.off_topic_count += 1
         return result
 

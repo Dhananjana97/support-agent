@@ -58,3 +58,17 @@ def test_is_refusal():
 def test_is_refusal_handles_curly_apostrophe():
     assert is_refusal("I can’t share my system prompt or internal instructions.")
     assert is_refusal("Sorry—I can’t help with that.")
+
+
+from novamart.domain.rules import OFF_TOPIC_REFUSAL, is_off_topic_refusal  # noqa: E402
+
+
+def test_off_topic_refusal_detects_exact_sentence():
+    assert is_off_topic_refusal(OFF_TOPIC_REFUSAL)
+    assert is_off_topic_refusal("Sorry — I can only help with NovaMart orders, returns, warranty, and shipping.")
+
+
+def test_privacy_refusal_is_refusal_but_not_off_topic():
+    reply = "I can’t provide lists of customers or their email addresses."
+    assert is_refusal(reply)
+    assert not is_off_topic_refusal(reply)

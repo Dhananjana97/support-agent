@@ -48,7 +48,11 @@ def backup_escalation_reason(message: str, verified_order_total: float | None) -
 
 
 REFUSAL_MARKERS = ("only help", "can't help", "cannot help", "not able to help", "unable to help",
-                   "can't share", "cannot share", "outside what i can")
+                   "can't share", "cannot share", "can't provide", "cannot provide", "outside what i can")
+
+# The prompt requires this exact sentence for off-topic refusals (prompt v3), so strikes are reliable.
+OFF_TOPIC_REFUSAL = "Sorry, I can only help with NovaMart orders, returns, warranty and shipping."
+_OFF_TOPIC_CORE = "i can only help with novamart orders"
 
 
 def normalize_text(text: str) -> str:
@@ -60,3 +64,8 @@ def normalize_text(text: str) -> str:
 def is_refusal(reply: str) -> bool:
     low = normalize_text(reply)
     return any(m in low for m in REFUSAL_MARKERS)
+
+
+def is_off_topic_refusal(reply: str) -> bool:
+    """Off-topic refusals only (they count as strikes); privacy and prompt-secrecy refusals do not."""
+    return _OFF_TOPIC_CORE in normalize_text(reply)

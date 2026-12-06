@@ -15,3 +15,8 @@ def test_prompt_covers_required_rules():
         "Do not refuse these",
     ]:
         assert phrase in PROMPT, phrase
+
+
+def test_prompt_requires_exact_off_topic_sentence():
+    from novamart.domain.rules import OFF_TOPIC_REFUSAL
+    assert OFF_TOPIC_REFUSAL in PROMPT
