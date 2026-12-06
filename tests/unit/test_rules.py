@@ -10,3 +10,38 @@ def test_normalize_order_id():
 def test_normalize_email():
     assert normalize_email("  James.Okafor@Example.com ") == "james.okafor@example.com"
     assert normalize_email("not-an-email") is None
+
+
+import pytest  # noqa: E402
+
+from novamart.domain.rules import backup_escalation_reason  # noqa: E402
+
+
+@pytest.mark.parametrize("text", [
+    "I want a refund for my $1,149 laptop NOW or I'm calling my lawyer.",
+    "I will sue you",
+    "This is going to small claims court",
+    "I'm taking legal action",
+])
+def test_legal_threat(text):
+    assert backup_escalation_reason(text, None) == "legal_threat"
+
+
+def test_legal_false_positive():
+    assert backup_escalation_reason("My lawyer friend recommended NovaMart. Laptop warranty?", None) is None
+
+
+def test_refund_over_500_stated():
+    assert backup_escalation_reason("I need a refund of $649 for my TV", None) == "refund_over_500"
+
+
+def test_refund_over_500_from_verified_order():
+    assert backup_escalation_reason("I want a refund for this order", 1149.0) == "refund_over_500"
+
+
+def test_refund_question_is_not_request():
+    assert backup_escalation_reason("How long does a refund take for my $600 TV?", None) is None
+
+
+def test_small_refund():
+    assert backup_escalation_reason("I want a refund for my $65.99 mouse", None) is None

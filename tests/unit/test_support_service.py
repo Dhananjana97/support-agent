@@ -67,3 +67,23 @@ def test_tool_round_cap(tmp_path):
     service, _ = make_service(tmp_path, loop, tools=_tools())
     result = service.ask(service.start_conversation(), "orders?")
     assert result.reply == SAFE_ERROR_REPLY and result.error == "ToolRoundLimit"
+
+
+def test_backup_escalates_when_agent_did_not(tmp_path):
+    sink = ListSink()
+    service, _ = make_service(tmp_path, [reply_with("I understand your frustration.")],
+                              tools=_tools(sink), escalations=sink)
+    result = service.ask(service.start_conversation(),
+                         "I want a refund for my $1,149 laptop NOW or I'm calling my lawyer.")
+    assert result.escalated and result.escalation_source == "backup"
+    assert "support specialist" in result.reply
+    assert sink.entries[0]["source"] == "backup"
+
+
+def test_no_backup_when_agent_escalated(tmp_path):
+    sink = ListSink()
+    scripted = [reply_with(calls=[call("escalate_to_human", {"reason": "legal_threat", "summary": "lawyer"})]),
+                reply_with("A specialist will follow up.")]
+    service, _ = make_service(tmp_path, scripted, tools=_tools(sink), escalations=sink)
+    result = service.ask(service.start_conversation(), "I'm calling my lawyer")
+    assert result.escalation_source == "agent" and len(sink.entries) == 1

@@ -26,4 +26,20 @@ FUNCTION_TOOLS: list[FunctionTool] = [
         parameters={"type": "object", "properties": {}, "required": [], "additionalProperties": False},
         strict=True,
     ),
+    FunctionTool(
+        name="escalate_to_human",
+        description="Hand the conversation to a human support specialist. Use when the customer is angry, "
+                    "mentions legal action, or asks for a refund over $500. Not for normal questions.",
+        parameters={
+            "type": "object",
+            "properties": {
+                "reason": {"type": "string",
+                           "enum": ["angry_customer", "legal_threat", "refund_over_500", "other"]},
+                "summary": {"type": "string", "description": "One or two sentences for the specialist"},
+            },
+            "required": ["reason", "summary"],
+            "additionalProperties": False,
+        },
+        strict=True,
+    ),
 ]

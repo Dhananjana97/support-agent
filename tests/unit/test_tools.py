@@ -67,3 +67,30 @@ def test_execute_bad_json():
 
 def test_execute_unknown_tool():
     assert "error" in _executor().execute("drop_tables", "{}", SessionState("c1"))
+
+
+from datetime import datetime, timezone  # noqa: E402
+
+from novamart.domain.services.tools import escalate_to_human  # noqa: E402
+
+
+def test_escalation_records_entry():
+    sink, session = ListSink(), SessionState("conv_9")
+    out = escalate_to_human("legal_threat", "Threatened lawyer", session=session, sink=sink,
+                            now=datetime(2026, 12, 6, tzinfo=timezone.utc))
+    assert out["escalated"] is True
+    assert sink.entries == [{"timestamp": "2026-12-06T00:00:00+00:00", "conversation_id": "conv_9",
+                             "reason": "legal_threat", "summary": "Threatened lawyer", "source": "agent"}]
+
+
+def test_escalation_deduplicated_per_reason():
+    sink, session = ListSink(), SessionState("c1")
+    escalate_to_human("legal_threat", "a", session=session, sink=sink)
+    assert escalate_to_human("legal_threat", "b", session=session, sink=sink)["already_escalated"] is True
+    assert len(sink.entries) == 1
+
+
+def test_unknown_reason_becomes_other():
+    session = SessionState("c1")
+    escalate_to_human("weird", "x", session=session, sink=ListSink())
+    assert session.escalated_reasons == {"other"}

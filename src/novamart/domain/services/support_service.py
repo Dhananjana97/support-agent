@@ -8,6 +8,8 @@ from novamart.config import Settings
 from novamart.domain.limits import check_input
 from novamart.domain.models import AgentResponse, SessionState, ToolCallRecord, TurnResult
 from novamart.domain.ports import AgentGateway, EventSink, SessionStore
+from novamart.domain.rules import backup_escalation_reason
+from novamart.domain.services.tools import escalate_to_human
 
 log = logging.getLogger(__name__)
 
@@ -21,6 +23,8 @@ def _safe_json(text: str) -> dict:
     except json.JSONDecodeError:
         return {"_raw": text}
 
+
+HANDOVER_LINE = "I've also passed this conversation to a NovaMart support specialist, who will follow up with you."
 
 SAFE_ERROR_REPLY = ("Sorry, I'm having trouble right now. Please try again in a moment, "
                     "or contact the NovaMart Help Centre.")
@@ -64,7 +68,21 @@ class SupportService:
         result.reply = responses[-1].text
         result.sources = sorted({s for r in responses for s in r.sources})
         result.retrieved_chunks = [c for r in responses for c in r.chunks]
+        self._apply_escalation(message, session, result)
         return result
+
+    def _apply_escalation(self, message: str, session: SessionState, result: TurnResult) -> None:
+        if any(c.name == "escalate_to_human" and c.output.get("escalated") for c in result.tool_calls):
+            result.escalated, result.escalation_source = True, "agent"
+            return
+        if self.escalations is None:
+            return
+        reason = backup_escalation_reason(message, session.last_order_total)
+        if reason and reason not in session.escalated_reasons:
+            escalate_to_human(reason, f"[backup rule] {message[:300]}", session=session,
+                              sink=self.escalations, source="backup")
+            result.escalated, result.escalation_source = True, "backup"
+            result.reply = f"{result.reply}\n\n{HANDOVER_LINE}".strip()
 
     def _converse(self, conversation_id: str, message: str, session: SessionState,
                   result: TurnResult) -> list[AgentResponse]:

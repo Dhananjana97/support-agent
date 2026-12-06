@@ -14,3 +14,34 @@ def normalize_order_id(raw: str) -> str | None:
 def normalize_email(raw: str) -> str | None:
     value = (raw or "").strip().lower()
     return value if "@" in value and " " not in value else None
+
+
+_LEGAL = re.compile(
+    r"\b(sue|suing|lawsuit|legal action|small claims|take (you|this|it) to court|"
+    r"(call|calling|contact|contacting|get|getting|hire|hiring|speak to|talk to) (my|a) "
+    r"(lawyer|attorney|solicitor))\b",
+    re.IGNORECASE,
+)
+_REFUND_REQUEST = re.compile(
+    r"\b(want|need|demand|give me|i'd like|requesting|request)\b[^.?!]{0,40}\brefund\b|\brefund (me|now)\b",
+    re.IGNORECASE,
+)
+_AMOUNT = re.compile(r"\$\s?(\d{1,3}(?:,\d{3})+|\d+)(?:\.\d{1,2})?")
+
+
+def _max_amount(text: str) -> float | None:
+    values = [float(m.group(1).replace(",", "")) for m in _AMOUNT.finditer(text)]
+    return max(values) if values else None
+
+
+def backup_escalation_reason(message: str, verified_order_total: float | None) -> str | None:
+    """Clear escalation cases the model might miss (D-2, b1). Anger is left to the model."""
+    if _LEGAL.search(message):
+        return "legal_threat"
+    if _REFUND_REQUEST.search(message):
+        amount = _max_amount(message)
+        if amount is None:
+            amount = verified_order_total
+        if amount is not None and amount > 500:
+            return "refund_over_500"
+    return None
