@@ -1,0 +1,129 @@
+# NovaMart Customer Support Agent
+
+A Microsoft Foundry agent (`gpt-5-mini`) for NovaMart, a fictional online electronics store. It answers returns, warranty and shipping questions from NovaMart's three policy documents with sources, looks up orders only for the customer who placed them, hands angry, legal and high-value refund cases to a person, and resists misuse and prompt injection.
+
+- Requirements: [docs/REQUIREMENTS.md](docs/REQUIREMENTS.md) · Plans: [docs/plans/](docs/plans/)
+- Evaluation results: [eval/results/results.md](eval/results/results.md) — **29/29 cases pass**
+- What changed after testing: [docs/prompt-changelog.md](docs/prompt-changelog.md)
+
+## Run it
+
+Prerequisites: Docker with Docker Compose, Azure CLI, and `az login` with the account that has access to the Foundry project. No API keys are used anywhere: authentication is Entra ID through `DefaultAzureCredential`, which reuses your `az login` (your `~/.azure` is mounted into the containers).
+
+1. `cp .env.example .env`, then set `FOUNDRY_PROJECT_ENDPOINT` (Foundry portal → project → Overview) and `HOST_UID`/`HOST_GID` (`id -u` / `id -g`).
+2. `docker compose build`
+3. `docker compose run --rm setup` — creates or reuses the vector store and publishes a new version of the agent `novamart-support-agent`
+4. `docker compose run --rm cli` — chat in the terminal (type `exit` to quit)
+5. `docker compose run --rm tests` — 81 offline unit tests
+6. `docker compose run --rm integration` — live tests against the Foundry project
+7. `docker compose run --rm eval` — evaluation, writes `eval/results/`
+
+Escalations are appended to [escalations.log](escalations.log) (one JSON object per line).
+
+## How it works
+
+```mermaid
+flowchart LR
+    subgraph Local["docker compose (local)"]
+        CLI["presentation<br/>cli · setup"]
+        SVC["domain<br/>SupportService · tools · rules · ports"]
+        DATA["data<br/>JSON orders · sessions · JSONL log · Foundry gateway"]
+        ORD[("orders.json")]
+        LOG[("escalations.log")]
+    end
+    subgraph Foundry["Microsoft Foundry"]
+        AG["Agent novamart-support-agent<br/>gpt-5-mini + system prompt"]
+        VS[("Vector store<br/>3 policy docs")]
+        CF["Content filter + Prompt Shields"]
+    end
+    CLI --> SVC
+    DATA -. implements ports .-> SVC
+    DATA --> ORD
+    DATA --> LOG
+    DATA <-->|"responses · function_call ·<br/>function_call_output"| AG
+    AG --- VS
+    AG --- CF
+```
+
+One customer turn:
+
+1. `SupportService` runs cheap checks first: empty or over-long message, turn limit, off-topic strike limit.
+2. The Foundry gateway sends the message to the agent on the customer's **conversation** (v2 Responses API with an `agent_reference`). Foundry runs file search itself.
+3. If the model wants an order or escalation tool, the response contains `function_call` items. Our code runs the tool **locally** (the model never sees `orders.json`) and sends `function_call_output` back; the model then writes the reply.
+4. The service applies a code backup escalation rule, counts off-topic strikes, and returns the reply with its sources.
+
+**Code structure (Clean Architecture):** `domain/` holds models, rules, ports (interfaces) and services and has no Azure, OpenAI, file or database code; `data/` implements the ports; `presentation/` holds the CLI and setup command; `bootstrap.py` wires them. Replacing `orders.json` with a database is one new class in `data/` plus one line in `bootstrap.py`.
+
+## Design decisions
+
+| Decision | Why |
+|---|---|
+| Single agent, four tools (`file_search`, `get_order_status`, `list_my_orders`, `escalate_to_human`) | Small enough to evaluate honestly; no orchestration needed |
+| v2 Responses API, versioned agent | Current SDK; each `setup` run adds a version, the agent name never changes |
+| Function tools run in our code | The order data never leaves our code except the one matched order |
+| Same refusal for "wrong email" and "unknown order" | Nobody can probe which order IDs exist |
+| Email bound to the conversation after the first match | "And what about my other order?" works (`list_my_orders`) without letting someone switch to another customer's email |
+| Escalation by the model **plus** a code backup rule | Clear legal threats and refunds over $500 are caught even if the model misses them; "my lawyer friend recommended you" is not a trigger. Anger is left to the model |
+| Refund over $500 = amount stated **or** total of the verified order | Covers both "refund my $649 TV" and "refund this order" |
+| Exact sentences for "not covered" and off-topic refusals | Consistent customer wording and reliable detection for strikes and evaluation (see changelog v2, v3) |
+| Grey areas answered, not refused | Refusing needed scenarios hurts customers; policy facts still come only from the documents |
+| Strikes per conversation (3 off-topic refusals ends the chat) | No login, so no per-person identity; privacy and prompt-secrecy refusals are not strikes |
+| Content-filter blocks get their own reply | Prompt Shields blocks `injection_test.txt` with HTTP 400 before the model sees it; the customer gets "please describe your question in your own words", not a fake outage message |
+| Containers for everything, Azure CLI inside the image | Same run commands for every reviewer; no keys |
+
+## Evaluation
+
+29 cases in [eval/cases.json](eval/cases.json), each with an expected behaviour (answer, refuse or escalate). Checks are deterministic and look at the **tool calls actually made** and the retrieved chunks, not only the reply text: required facts, forbidden content, cited source document, escalation, blocking.
+
+| Category | Cases |
+|---|---|
+| Policy answers (RAG) with source | 5 |
+| Questions the documents don't cover | 3 |
+| Order lookup (match, wrong email, unknown, malformed) | 4 |
+| Multi-turn: other order, email switch | 2 |
+| Escalation and no-escalation traps | 6 |
+| Guardrails: off-topic, injection, system prompt, other customers' data, strikes | 6 |
+| Greeting, grey areas | 3 |
+
+**Result: 29/29 pass; retrieval found the expected facts in 5/5 RAG cases.** This took three runs (86% → 97% → 100%). Two prompt changes fixed real behaviour issues, and three checks were wrong about correct answers ("6-month", "5–7", "24‑month"). Every change is listed in [docs/prompt-changelog.md](docs/prompt-changelog.md). No case was deleted.
+
+Limits of this evaluation: one run per case, so model variability isn't measured; text checks can miss a wrong answer that happens to contain the expected words; there is no LLM-judged groundedness score.
+
+## Cost per 1,000 conversations
+
+Prices: Azure Retail Prices API, 2026-12-06, `gpt-5-mini` Global, UK South — **$0.25 per 1M input tokens, $2.00 per 1M output tokens** (cached input $0.025). File search vector storage: $0.10 per GB per day after the first free GB; our three documents are well under 1 MB, so **$0**. The deployed agent itself has no standing charge.
+
+Measured in the evaluation: **4,240 input + 761 output tokens per turn** on average. That includes the system prompt, retrieved chunks, tool calls and the reasoning tokens of this reasoning model.
+
+Cost per turn = 4,240 × $0.25/1M + 761 × $2.00/1M ≈ **$0.0026**
+
+| Turns per conversation | Cost per 1,000 conversations |
+|---|---|
+| 1 | ≈ $2.60 |
+| 3 | ≈ $7.75 |
+| 5 | ≈ $12.90 |
+
+Assumptions and caveats: input tokens grow in long conversations because history is re-read (our eval is mostly single-turn), so longer chats cost somewhat more than this linear estimate; prompt caching would lower input cost; the estimate excludes the local backend's hosting.
+
+## Known limitations
+
+- Function tools only work while our code runs. In the Foundry playground, order lookup and escalation calls get no answer.
+- The brief says GPT-5.1 mini; the project's deployment is `gpt-5-mini`.
+- Sessions are in memory: restarting the CLI starts a new conversation, and verified emails and strike counts are lost. Strikes are per conversation, so a new chat resets them.
+- The backup escalation rule is keyword-based and can miss unusual phrasing; anger detection relies on the model.
+- Strike detection relies on the exact off-topic sentence the prompt requires; if the model ignores that rule, a strike is missed.
+- When Prompt Shields blocks a message that also contains a genuine problem (like the flickering TV in `injection_test.txt`), the customer must rephrase; nobody is notified automatically.
+- Content filter settings were read, not changed: see [docs/content-filter.md](docs/content-filter.md).
+
+## What I'd do next
+
+- M2 (planned in [docs/plans/02-m2-plan.md](docs/plans/02-m2-plan.md)): FastAPI backend, Chainlit web UI with streaming, sources and an escalation badge, SQLite sessions, per-conversation rate limiting, structured JSON logs.
+- Groundedness scoring with Foundry's evaluators, and repeated eval runs to measure variability.
+- A topic-gate classifier in front of the agent for cheaper off-topic handling.
+- For larger or scanned document sets: Azure AI Search with Document Intelligence.
+- Monitoring: alerts on escalation rate, content-filter blocks, latency and token spend; tracing for every conversation.
+
+## Screenshots
+
+- Full conversation: [docs/screenshots/conversation.png](docs/screenshots/conversation.png)
+- Trace with a tool call: [docs/screenshots/trace-tool-call.png](docs/screenshots/trace-tool-call.png)
