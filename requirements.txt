@@ -6,3 +6,7 @@ pytest==8.4.2
 opentelemetry-sdk==1.46.1
 opentelemetry-exporter-otlp-proto-grpc==1.46.1
 azure-core-tracing-opentelemetry==1.0.0b13
+fastapi==0.165.2
+uvicorn[standard]==0.55.0
+httpx==0.29.0
+chainlit==2.12.0

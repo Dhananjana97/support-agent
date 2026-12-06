@@ -1,0 +1,62 @@
+"""HTTP API (presentation layer) over SupportService."""
+from __future__ import annotations
+
+from dataclasses import asdict
+
+from fastapi import FastAPI, HTTPException
+from pydantic import BaseModel
+
+from novamart.domain.models import TurnResult
+from novamart.presentation.ratelimit import SlidingWindowLimiter
+
+RATE_LIMIT_DETAIL = "You're sending messages quickly. Please slow down and try again in a minute."
+
+
+class MessageIn(BaseModel):
+    message: str
+
+
+def to_public(result: TurnResult) -> dict:
+    data = asdict(result)
+    data.pop("retrieved_chunks", None)
+    return data
+
+
+def create_app(service, limiter: SlidingWindowLimiter | None = None) -> FastAPI:
+    """`service` is a SupportService (or its tracing wrapper): start_conversation(), ask(), sessions."""
+    app = FastAPI(title="NovaMart Support API")
+    limiter = limiter or SlidingWindowLimiter(10, 60)
+
+    def check(cid: str) -> None:
+        if not service.sessions.exists(cid):
+            raise HTTPException(404, "Unknown conversation")
+        if not limiter.allow(cid):
+            raise HTTPException(429, RATE_LIMIT_DETAIL)
+
+    @app.get("/health")
+    def health() -> dict:
+        return {"status": "ok"}
+
+    @app.post("/conversations")
+    def new_conversation() -> dict:
+        return {"conversation_id": service.start_conversation()}
+
+    @app.post("/conversations/{cid}/messages")
+    def send(cid: str, body: MessageIn) -> dict:
+        check(cid)
+        return to_public(service.ask(cid, body.message))
+
+    app.state.check = check
+    app.state.service = service
+    return app
+
+
+def main_app() -> FastAPI:
+    """Uvicorn factory: builds the real service."""
+    from dotenv import load_dotenv
+
+    from novamart.bootstrap import build_support_service
+    from novamart.config import load_settings
+
+    load_dotenv()
+    return create_app(build_support_service(load_settings()))
