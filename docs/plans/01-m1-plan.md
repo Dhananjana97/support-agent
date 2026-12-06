@@ -18,7 +18,7 @@
 | Task 6.3 groundedness (optional) | ⏭ Skipped by decision; README lists it as next step |
 | Phase 7 README, prices, push | ✅ Done |
 | Phase 7 screenshots (conversation, trace) | ⏳ Pending — manual |
-| Final whole-branch review | ✅ Done — no critical; fix pass for Important findings awaiting decision |
+| Final whole-branch review | ✅ Done — no critical; Important findings fixed test-first (suite 95/95); 9 minors deferred; latest eval 28/29 |
 | Phase 8 refusal logging (optional) | ⬜ Not started |
 
 ## Global Constraints
