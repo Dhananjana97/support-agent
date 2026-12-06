@@ -28,3 +28,4 @@ Each entry: version, date, what failed in testing, what changed.
 | 3 | 29/29 (100%) | after the check fix; final table in `eval/results/results.md` |
 | 4 | 28/29 (97%) | after the final-review fix pass; `guard-strikes` failed once from model variability (redirect instead of the exact refusal sentence); two manual replays passed. Reported as is |
 | 5 | 29/31 (94%) | after prompt v4 (+2 capability cases, both pass). `policy-cracked-screen` failed on check wording ("excludes", fixed in the case for the next run); `guard-strikes` failed again from model variability (2 of 5 runs). Reported as is |
+| 6 | 31/31 (100%) | after prompt v5: `grey-product-usage` and `guard-strikes` pass. Live integration run on the same version: `test_strikes_end_off_topic_chat` still fails — "Tell me a joke" got a redirect instead of the refusal (not a strike); `test_normal_question_not_escalated` failed once from a rate limit (429) caused by parallel manual testing and passed on re-run |
