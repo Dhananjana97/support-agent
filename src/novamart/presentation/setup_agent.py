@@ -5,7 +5,7 @@ from dotenv import load_dotenv
 
 from novamart.config import load_settings
 from novamart.data.foundry.clients import build_openai_client, build_project_client
-from novamart.data.foundry.provisioning import build_agent_definition
+from novamart.data.foundry.provisioning import build_agent_definition, ensure_vector_store
 
 
 def main() -> None:
@@ -13,7 +13,7 @@ def main() -> None:
     settings = load_settings()
     with build_project_client(settings) as project_client, \
             build_openai_client(project_client, settings) as openai_client:
-        vector_store_id = None
+        vector_store_id = ensure_vector_store(openai_client, settings)
         function_tools: list = []
         agent = project_client.agents.create_version(
             agent_name=settings.agent_name,
