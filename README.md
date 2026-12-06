@@ -14,14 +14,14 @@ Prerequisites: Docker with Docker Compose, Azure CLI, and `az login` with the ac
 2. `docker compose build`
 3. `docker compose run --rm setup` — creates or reuses the vector store and publishes a new version of the agent `novamart-support-agent`
 4. `docker compose run --rm cli` — chat in the terminal (type `exit` to quit)
-5. `docker compose run --rm tests` — 131 offline unit tests
+5. `docker compose run --rm tests` — 139 offline unit tests
 6. `docker compose run --rm integration` — live tests against the Foundry project
 7. `docker compose run --rm eval` — evaluation, writes `eval/results/`
 
 ### Web UI (Chainlit + FastAPI)
 
 1. `docker compose up -d api ui` — then open http://localhost:8000
-2. Chat as usual: replies stream in word by word, sources appear under each answer, and escalated replies carry an **"Escalated to a NovaMart support specialist"** badge.
+2. Chat as usual: an animated three-dot loader shows while the agent works, replies stream in word by word, sources appear under each answer, and escalated replies carry an **"Escalated to a NovaMart support specialist"** badge. While a reply is running the message box is disabled ("NovaMart is replying…") and there is no Stop button, so turns can't overlap; the API also rejects a second message for a busy conversation with HTTP 409.
 
 The UI talks to the FastAPI backend over HTTP only (`http://localhost:8081`, override the host port with `API_PORT`):
 

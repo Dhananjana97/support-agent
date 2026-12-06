@@ -12,6 +12,15 @@
 
 **Starts when:** M1 is complete, pushed, and its eval has been run.
 
+## Status (2026-12-06)
+
+| Item | State |
+|---|---|
+| Phases 1–6 | ✅ Done on branch `m2/ui-and-polish` |
+| Final whole-branch review | ✅ No critical; Important #1–#3 fixed, #5 re-graded and fixed; 6 minors deferred |
+| Post-review UI (Sachintha) | ✅ No Stop button, input disabled while replying, three-dot loader — verified in Chrome |
+| Deviations | Streaming via `on_delta` callback (one code path), API port 8081, OTel pinned 1.45.0, SQLite lock — see ledger rulings in the final summary |
+
 ## Global Constraints
 
 All M1 global constraints apply (including the dependency rule), plus:
@@ -73,7 +82,7 @@ compose.yaml  requirements.txt  .gitignore
 - Consumes: `SupportService.start_conversation()`, `.ask()`, `.sessions.exists()`, `TurnResult`.
 - Produces: `SlidingWindowLimiter(max_events, window_s, clock=time.monotonic)`, `.allow(key) -> bool`; `create_app(service, limiter=None) -> FastAPI` with `POST /conversations`, `POST /conversations/{cid}/messages`, `GET /health`; `to_public(result: TurnResult) -> dict`; `main_app() -> FastAPI` (uvicorn factory).
 
-- [ ] **Step 1: Add dependencies** — append to `requirements.txt`, then pin each to the version `uv pip install` resolves:
+- [x] **Step 1: Add dependencies** — append to `requirements.txt`, then pin each to the version `uv pip install` resolves:
 
 ```
 fastapi
@@ -84,7 +93,7 @@ chainlit
 
 Run: `docker compose build`
 
-- [ ] **Step 2: Write the failing tests**
+- [x] **Step 2: Write the failing tests**
 
 `tests/unit/test_ratelimit.py`:
 
@@ -147,12 +156,12 @@ def test_health(tmp_path):
     assert _client(tmp_path, []).get("/health").json() == {"status": "ok"}
 ```
 
-- [ ] **Step 3: Run them to see them fail**
+- [x] **Step 3: Run them to see them fail**
 
 Run: `docker compose run --rm tests pytest tests/unit/test_ratelimit.py tests/unit/test_api.py -v`
 Expected: FAIL, `ModuleNotFoundError: No module named 'novamart.presentation.ratelimit'`
 
-- [ ] **Step 4: Implement `presentation/ratelimit.py`**
+- [x] **Step 4: Implement `presentation/ratelimit.py`**
 
 ```python
 """In-memory sliding-window rate limiter, keyed per conversation."""
@@ -180,7 +189,7 @@ class SlidingWindowLimiter:
         return True
 ```
 
-- [ ] **Step 5: Implement `presentation/api.py`**
+- [x] **Step 5: Implement `presentation/api.py`**
 
 ```python
 """HTTP API (presentation layer) over SupportService."""
@@ -247,7 +256,7 @@ def main_app() -> FastAPI:
     return create_app(build_support_service(load_settings()))
 ```
 
-- [ ] **Step 6: Run tests and commit**
+- [x] **Step 6: Run tests and commit**
 
 Run: `docker compose run --rm tests`
 Expected: all passed
@@ -261,7 +270,7 @@ Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>"
 
 ### Task 1.2: `api` compose service and live API test
 
-- [ ] **Step 1: Add to `compose.yaml`**
+- [x] **Step 1: Add to `compose.yaml`**
 
 ```yaml
   api:
@@ -271,7 +280,7 @@ Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>"
       - "8080:8080"
 ```
 
-- [ ] **Step 2: Write `tests/integration/test_api_live.py`**
+- [x] **Step 2: Write `tests/integration/test_api_live.py`**
 
 ```python
 import pytest
@@ -289,12 +298,12 @@ def test_policy_question_over_api(service):
     assert "14.99" in body["reply"]
 ```
 
-- [ ] **Step 3: Run**
+- [x] **Step 3: Run**
 
 Run: `docker compose run --rm integration pytest -m integration tests/integration/test_api_live.py -v` → 1 passed.
 Run: `docker compose up -d api && curl -s localhost:8080/health && docker compose down` → `{"status":"ok"}`
 
-- [ ] **Step 4: Commit and push (end of Phase 1)**
+- [x] **Step 4: Commit and push (end of Phase 1)**
 
 ```bash
 git add compose.yaml tests/integration/test_api_live.py
@@ -318,7 +327,7 @@ git push
 **Interfaces:**
 - Produces: `SqliteSessionStore(path: Path)` implementing `SessionStore`; `Settings.session_db_path: Path | None`.
 
-- [ ] **Step 1: Write the failing tests**
+- [x] **Step 1: Write the failing tests**
 
 `tests/unit/test_sqlite_sessions.py`:
 
@@ -365,12 +374,12 @@ def test_session_db_path():
     assert str(load_settings({**ENV, "NOVAMART_SESSION_DB": "/app/data/s.db"}).session_db_path) == "/app/data/s.db"
 ```
 
-- [ ] **Step 2: Run them to see them fail**
+- [x] **Step 2: Run them to see them fail**
 
 Run: `docker compose run --rm tests pytest tests/unit/test_sqlite_sessions.py tests/unit/test_config.py -v`
 Expected: FAIL, `ModuleNotFoundError`
 
-- [ ] **Step 3: Implement `data/sqlite_sessions.py`**
+- [x] **Step 3: Implement `data/sqlite_sessions.py`**
 
 ```python
 """SessionStore adapter: SQLite (M2, D-24). Same port as InMemorySessionStore."""
@@ -410,7 +419,7 @@ class SqliteSessionStore:
         self._db.commit()
 ```
 
-- [ ] **Step 4: Config and wiring**
+- [x] **Step 4: Config and wiring**
 
 `config.py`: add `session_db_path: Path | None = None` to `Settings`; in `load_settings`: `session_db_path=Path(env["NOVAMART_SESSION_DB"]) if env.get("NOVAMART_SESSION_DB") else None`.
 
@@ -433,7 +442,7 @@ and use `sessions=build_session_store(settings)` in `build_support_service`.
       - NOVAMART_SESSION_DB=/app/data/sessions.db
 ```
 
-- [ ] **Step 5: Run tests, commit, push (end of Phase 2)**
+- [x] **Step 5: Run tests, commit, push (end of Phase 2)**
 
 Run: `docker compose run --rm tests`
 Expected: all passed
@@ -460,7 +469,7 @@ git push
 **Interfaces:**
 - Produces: `JsonFormatter`; `configure_logging(level="INFO")`; logger `novamart.turn` record `"turn"` with `extra={"event": {...}}` emitted by `SupportService.ask`.
 
-- [ ] **Step 1: Write the failing test**
+- [x] **Step 1: Write the failing test**
 
 ```python
 import json
@@ -491,12 +500,12 @@ def test_turn_event_logged_without_message_text(tmp_path, caplog):
     assert "my secret question" not in json.dumps(event)
 ```
 
-- [ ] **Step 2: Run it to see it fail**
+- [x] **Step 2: Run it to see it fail**
 
 Run: `docker compose run --rm tests pytest tests/unit/test_logging.py -v`
 Expected: FAIL, `ModuleNotFoundError`
 
-- [ ] **Step 3: Implement `presentation/logging_setup.py`**
+- [x] **Step 3: Implement `presentation/logging_setup.py`**
 
 ```python
 """JSON log lines: one object per record; extra fields from record.event."""
@@ -529,7 +538,7 @@ def configure_logging(level: str = "INFO") -> None:
     root.setLevel(level)
 ```
 
-- [ ] **Step 4: Emit the event in `SupportService.ask`**
+- [x] **Step 4: Emit the event in `SupportService.ask`**
 
 ```python
 import time
@@ -561,9 +570,9 @@ turn_log = logging.getLogger("novamart.turn")
         return result
 ```
 
-- [ ] **Step 5:** Call `configure_logging("WARNING")` at the start of `cli.main()` and `configure_logging("INFO")` in `api.main_app()`.
+- [x] **Step 5:** Call `configure_logging("WARNING")` at the start of `cli.main()` and `configure_logging("INFO")` in `api.main_app()`.
 
-- [ ] **Step 6: Run tests, commit, push (end of Phase 3)**
+- [x] **Step 6: Run tests, commit, push (end of Phase 3)**
 
 Run: `docker compose run --rm tests`
 Expected: all passed
@@ -590,7 +599,7 @@ git push
 - Produces (port): `AgentGateway.respond_stream(conversation_id, message) -> Iterator[tuple[str, object]]` and `submit_tool_outputs_stream(conversation_id, outputs) -> Iterator[tuple[str, object]]`, yielding `("delta", str)` zero or more times then exactly one `("final", AgentResponse)`.
 - Produces (fakes): `FakeGateway` scripted items may be lists of events for stream calls; `stream_events(resp, chunks)` for the raw OpenAI fake.
 
-- [ ] **Step 1: Extend the port** (`domain/ports.py`)
+- [x] **Step 1: Extend the port** (`domain/ports.py`)
 
 ```python
 from collections.abc import Iterator
@@ -605,7 +614,7 @@ class AgentGateway(Protocol):
                                    outputs: list[tuple[str, dict]]) -> Iterator[tuple[str, object]]: ...
 ```
 
-- [ ] **Step 2: Extend fakes** (append to `tests/fakes.py`; add the two methods to `FakeGateway`)
+- [x] **Step 2: Extend fakes** (append to `tests/fakes.py`; add the two methods to `FakeGateway`)
 
 ```python
 def stream_events(resp, chunks):
@@ -632,7 +641,7 @@ In `FakeGateway`:
         yield from self._next()
 ```
 
-- [ ] **Step 3: Write the failing adapter test** (append to `tests/unit/test_foundry_gateway.py`)
+- [x] **Step 3: Write the failing adapter test** (append to `tests/unit/test_foundry_gateway.py`)
 
 ```python
 from tests.fakes import stream_events
@@ -647,12 +656,12 @@ def test_respond_stream_yields_deltas_then_final(tmp_path):
     assert client.responses.calls[0]["stream"] is True
 ```
 
-- [ ] **Step 4: Run it to see it fail**
+- [x] **Step 4: Run it to see it fail**
 
 Run: `docker compose run --rm tests pytest tests/unit/test_foundry_gateway.py -v`
 Expected: FAIL, `AttributeError: ... 'respond_stream'`
 
-- [ ] **Step 5: Implement in `data/foundry/gateway.py`**
+- [x] **Step 5: Implement in `data/foundry/gateway.py`**
 
 ```python
     def respond_stream(self, conversation_id: str, message: str):
@@ -676,7 +685,7 @@ Expected: FAIL, `AttributeError: ... 'respond_stream'`
 
 Change `_create(self, conversation_id, input_)` to `_create(self, conversation_id, input_, stream=False)` and add `kwargs["stream"] = True` when `stream` is set.
 
-- [ ] **Step 6: Run tests and commit**
+- [x] **Step 6: Run tests and commit**
 
 Run: `docker compose run --rm tests`
 Expected: all passed
@@ -697,7 +706,7 @@ Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>"
 **Interfaces:**
 - Produces: `SupportService.ask_stream(conversation_id, message) -> Iterator[dict]` yielding `{"type": "delta", "text": str}` … then exactly one `{"type": "done", "result": TurnResult}`; `POST /conversations/{cid}/messages/stream` (`text/event-stream`, `data: <json>\n\n`).
 
-- [ ] **Step 1: Write the failing tests** — `tests/unit/test_stream.py`:
+- [x] **Step 1: Write the failing tests** — `tests/unit/test_stream.py`:
 
 ```python
 from novamart.data.json_orders import JsonOrderRepository
@@ -754,12 +763,12 @@ def test_stream_counts_strikes(tmp_path):
     assert service.sessions.get(cid).off_topic_count == 1
 ```
 
-- [ ] **Step 2: Run it to see it fail**
+- [x] **Step 2: Run it to see it fail**
 
 Run: `docker compose run --rm tests pytest tests/unit/test_stream.py -v`
 Expected: FAIL, `AttributeError: 'SupportService' object has no attribute 'ask_stream'`
 
-- [ ] **Step 3: Refactor `_ask` so both paths share post-processing**
+- [x] **Step 3: Refactor `_ask` so both paths share post-processing**
 
 In `support_service.py`, extract the code after the model calls into one method used by `ask` and `ask_stream`:
 
@@ -792,7 +801,7 @@ In `support_service.py`, extract the code after the model calls into one method 
 
 and use it in `_converse`. Re-run the full unit suite: the non-streaming path must stay green.
 
-- [ ] **Step 4: Implement `ask_stream`**
+- [x] **Step 4: Implement `ask_stream`**
 
 ```python
     def ask_stream(self, conversation_id: str, message: str):
@@ -838,7 +847,7 @@ and use it in `_converse`. Re-run the full unit suite: the non-streaming path mu
             self.sessions.save(session)
 ```
 
-- [ ] **Step 5: SSE endpoint** (`presentation/api.py`, inside `create_app`)
+- [x] **Step 5: SSE endpoint** (`presentation/api.py`, inside `create_app`)
 
 ```python
 import json
@@ -873,7 +882,7 @@ def test_stream_endpoint(tmp_path):
     assert lines[-1].startswith('data: {"type": "done"')
 ```
 
-- [ ] **Step 6: Run tests, then a live check**
+- [x] **Step 6: Run tests, then a live check**
 
 Run: `docker compose run --rm tests` → all passed.
 Append to `tests/integration/test_api_live.py`:
@@ -887,7 +896,7 @@ def test_stream_live(service):
 
 Run: `docker compose run --rm integration pytest -m integration tests/integration/test_api_live.py -v` → 2 passed. If the SDK's stream event names differ, print `event.type` once and adjust the two names in `FoundryAgentGateway._stream`.
 
-- [ ] **Step 7: Commit and push (end of Phase 4)**
+- [x] **Step 7: Commit and push (end of Phase 4)**
 
 ```bash
 git add src/novamart tests
@@ -911,7 +920,7 @@ git push
 - Consumes: API endpoints from Phases 1 and 4; env `API_URL` (default `http://api:8080`).
 - Produces: `parse_sse_lines(lines) -> Iterator[dict]`; `ESCALATION_BADGE`.
 
-- [ ] **Step 1: Write the failing test**
+- [x] **Step 1: Write the failing test**
 
 ```python
 from ui.sse import parse_sse_lines
@@ -925,12 +934,12 @@ def test_parse_sse_lines():
     ]
 ```
 
-- [ ] **Step 2: Run it to see it fail**
+- [x] **Step 2: Run it to see it fail**
 
 Run: `docker compose run --rm tests pytest tests/unit/test_ui_sse.py -v`
 Expected: FAIL, `ModuleNotFoundError: No module named 'ui'`
 
-- [ ] **Step 3: Implement `ui/sse.py`**
+- [x] **Step 3: Implement `ui/sse.py`**
 
 ```python
 """Minimal Server-Sent-Events line parser (no app imports)."""
@@ -946,7 +955,7 @@ def parse_sse_lines(lines: Iterable[str]) -> Iterator[dict]:
             yield json.loads(line[len("data: "):])
 ```
 
-- [ ] **Step 4: Implement `ui/chainlit_app.py`**
+- [x] **Step 4: Implement `ui/chainlit_app.py`**
 
 ```python
 """Chainlit chat UI. Talks to the NovaMart API over HTTP only (D-12)."""
@@ -1002,7 +1011,7 @@ async def on_message(msg: cl.Message) -> None:
     await out.send()
 ```
 
-- [ ] **Step 5: Run unit tests and commit**
+- [x] **Step 5: Run unit tests and commit**
 
 Run: `docker compose run --rm tests`
 Expected: all passed
@@ -1020,7 +1029,7 @@ Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>"
 
 ### Task 6.1: `ui` service, README, full regression
 
-- [ ] **Step 1: Add the `ui` service to `compose.yaml`**
+- [x] **Step 1: Add the `ui` service to `compose.yaml`**
 
 ```yaml
   ui:
@@ -1034,18 +1043,18 @@ Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>"
       - api
 ```
 
-- [ ] **Step 2: Manual check**
+- [x] **Step 2: Manual check**
 
 Run: `docker compose up -d api ui`, open `http://localhost:8000`. Check: streamed reply to "How much is express shipping?" with "Sources: Shipping FAQ"; lookup ORD-10422 + james.okafor@example.com; the angry/lawyer message shows the badge; `docker compose restart api`, then "and what about my other order?" still works (SQLite session). Screenshot → `docs/screenshots/chainlit.png`. Then `docker compose down`.
 
-- [ ] **Step 3: Full regression**
+- [x] **Step 3: Full regression**
 
 Run: `docker compose run --rm tests && docker compose run --rm integration && docker compose run --rm eval`
 Expected: all tests pass; eval pass rate not lower than M1's. If lower, investigate before continuing.
 
-- [ ] **Step 4: Update README** — add "Run the web UI" (`docker compose up api ui`, open `localhost:8000`), API endpoints, rate limit, SQLite sessions (the adapter swap as the Clean Architecture example), JSON logging; remove those items from "What I'd do next" and the in-memory limitation.
+- [x] **Step 4: Update README** — add "Run the web UI" (`docker compose up api ui`, open `localhost:8000`), API endpoints, rate limit, SQLite sessions (the adapter swap as the Clean Architecture example), JSON logging; remove those items from "What I'd do next" and the in-memory limitation.
 
-- [ ] **Step 5: Commit and push (M2 complete)**
+- [x] **Step 5: Commit and push (M2 complete)**
 
 ```bash
 git add compose.yaml README.md docs eval/results
