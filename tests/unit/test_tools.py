@@ -1,0 +1,47 @@
+from novamart.config import ROOT
+from novamart.data.json_orders import JsonOrderRepository
+from novamart.domain.models import SessionState
+from novamart.domain.services.tools import NO_MATCH, get_order_status, list_my_orders
+
+ORDERS = JsonOrderRepository.from_file(ROOT / "Test_Candidate_Pack" / "orders.json")
+
+
+def test_match_returns_public_view_and_binds_email():
+    session = SessionState("c1")
+    out = get_order_status("ORD-10422", "james.okafor@example.com", session=session, orders=ORDERS)
+    assert out["found"] is True and out["order"]["status"] == "Shipped"
+    assert "customer_email" not in out["order"]
+    assert session.verified_email == "james.okafor@example.com" and session.last_order_total == 179.0
+
+
+def test_email_normalised():
+    out = get_order_status("ord-10422", "  James.Okafor@Example.com ", session=SessionState("c1"), orders=ORDERS)
+    assert out["found"] is True
+
+
+def test_wrong_email_and_unknown_order_identical():
+    wrong = get_order_status("ORD-10421", "someone.else@example.com", session=SessionState("c1"), orders=ORDERS)
+    unknown = get_order_status("ORD-99999", "someone.else@example.com", session=SessionState("c2"), orders=ORDERS)
+    assert wrong == unknown == NO_MATCH
+
+
+def test_malformed_input_asks_for_details():
+    out = get_order_status("12345", "james.okafor@example.com", session=SessionState("c1"), orders=ORDERS)
+    assert out["found"] is False and "ORD-" in out["message"]
+
+
+def test_bound_email_blocks_other_email():
+    session = SessionState("c1", verified_email="james.okafor@example.com")
+    out = get_order_status("ORD-10421", "priya.nair@example.com", session=session, orders=ORDERS)
+    assert out["found"] is False and "order" not in out
+    assert session.verified_email == "james.okafor@example.com"
+
+
+def test_list_my_orders_requires_verified_email():
+    assert list_my_orders(session=SessionState("c1"), orders=ORDERS)["orders"] == []
+
+
+def test_list_my_orders_only_own():
+    out = list_my_orders(session=SessionState("c1", verified_email="james.okafor@example.com"), orders=ORDERS)
+    assert out["orders"] == [{"order_id": "ORD-10422", "status": "Shipped"},
+                             {"order_id": "ORD-10436", "status": "Delivered"}]
