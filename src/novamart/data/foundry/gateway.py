@@ -1,0 +1,61 @@
+"""AgentGateway implementation for Microsoft Foundry (v2 Responses API, D-9)."""
+from __future__ import annotations
+
+import json
+
+from novamart.config import Settings
+from novamart.domain.models import AgentResponse, FunctionCall
+
+
+def to_agent_response(resp) -> AgentResponse:
+    calls, sources, chunks = [], [], []
+    for item in getattr(resp, "output", None) or []:
+        if item.type == "function_call":
+            calls.append(FunctionCall(call_id=item.call_id, name=item.name, arguments=item.arguments or "{}"))
+        elif item.type == "message":
+            for part in getattr(item, "content", None) or []:
+                for ann in getattr(part, "annotations", None) or []:
+                    if getattr(ann, "type", "") == "file_citation":
+                        name = getattr(ann, "filename", None) or getattr(ann, "file_id", "unknown")
+                        if name not in sources:
+                            sources.append(name)
+        elif item.type == "file_search_call":
+            for r in getattr(item, "results", None) or []:
+                chunks.append({"filename": getattr(r, "filename", None), "text": getattr(r, "text", ""),
+                               "score": getattr(r, "score", None)})
+    usage = getattr(resp, "usage", None)
+    return AgentResponse(
+        text=getattr(resp, "output_text", "") or "",
+        function_calls=tuple(calls),
+        sources=tuple(sorted(sources)),
+        chunks=tuple(chunks),
+        input_tokens=getattr(usage, "input_tokens", 0) or 0,
+        output_tokens=getattr(usage, "output_tokens", 0) or 0,
+    )
+
+
+class FoundryAgentGateway:
+    def __init__(self, openai_client, settings: Settings) -> None:
+        self.client = openai_client
+        self.settings = settings
+
+    def start_conversation(self) -> str:
+        return self.client.conversations.create().id
+
+    def respond(self, conversation_id: str, message: str) -> AgentResponse:
+        return to_agent_response(self._create(conversation_id, message))
+
+    def submit_tool_outputs(self, conversation_id: str, outputs: list[tuple[str, dict]]) -> AgentResponse:
+        items = [{"type": "function_call_output", "call_id": cid, "output": json.dumps(out)} for cid, out in outputs]
+        return to_agent_response(self._create(conversation_id, items))
+
+    def _create(self, conversation_id: str, input_):
+        kwargs = dict(
+            conversation=conversation_id,
+            input=input_,
+            max_output_tokens=self.settings.max_output_tokens,
+            extra_body={"agent_reference": {"name": self.settings.agent_name, "type": "agent_reference"}},
+        )
+        if self.settings.include_search_results:
+            kwargs["include"] = ["file_search_call.results"]
+        return self.client.responses.create(**kwargs)

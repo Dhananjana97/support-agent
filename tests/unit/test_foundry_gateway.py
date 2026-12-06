@@ -1,0 +1,46 @@
+import json
+
+from novamart.data.foundry.gateway import FoundryAgentGateway
+from tests.fakes import FakeOpenAI, fn_call, make_settings, message, response, search_call
+
+
+def test_respond_sends_agent_reference_and_maps_output(tmp_path):
+    raw = response(
+        search_call([("returns_policy.pdf", "Opened items ... 15 days", 0.9)]),
+        message("15 days (Source: Returns Policy)", files=["returns_policy.pdf", "returns_policy.pdf"]),
+        text="15 days (Source: Returns Policy)",
+    )
+    client = FakeOpenAI([raw])
+    result = FoundryAgentGateway(client, make_settings(tmp_path)).respond("conv_1", "How long?")
+    sent = client.responses.calls[0]
+    assert sent["conversation"] == "conv_1" and sent["input"] == "How long?"
+    assert sent["extra_body"] == {"agent_reference": {"name": "novamart-support-agent", "type": "agent_reference"}}
+    assert sent["include"] == ["file_search_call.results"]
+    assert sent["max_output_tokens"] == 2000
+    assert result.text == "15 days (Source: Returns Policy)"
+    assert result.sources == ("returns_policy.pdf",)
+    assert result.chunks == ({"filename": "returns_policy.pdf", "text": "Opened items ... 15 days", "score": 0.9},)
+    assert (result.input_tokens, result.output_tokens) == (10, 5)
+
+
+def test_function_calls_mapped(tmp_path):
+    client = FakeOpenAI([response(fn_call("list_my_orders", {}, call_id="c9"))])
+    result = FoundryAgentGateway(client, make_settings(tmp_path)).respond("conv_1", "orders?")
+    assert result.function_calls[0].call_id == "c9" and result.function_calls[0].name == "list_my_orders"
+
+
+def test_submit_tool_outputs_format(tmp_path):
+    client = FakeOpenAI([response(text="done")])
+    FoundryAgentGateway(client, make_settings(tmp_path)).submit_tool_outputs("conv_1", [("c9", {"orders": []})])
+    assert client.responses.calls[0]["input"] == [
+        {"type": "function_call_output", "call_id": "c9", "output": json.dumps({"orders": []})}]
+
+
+def test_include_omitted_when_disabled(tmp_path):
+    client = FakeOpenAI([response(text="ok")])
+    FoundryAgentGateway(client, make_settings(tmp_path, include_search_results=False)).respond("c", "hi")
+    assert "include" not in client.responses.calls[0]
+
+
+def test_start_conversation(tmp_path):
+    assert FoundryAgentGateway(FakeOpenAI(), make_settings(tmp_path)).start_conversation() == "conv_x"
