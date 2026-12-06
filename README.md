@@ -8,19 +8,25 @@ A Microsoft Foundry agent (`gpt-5-mini`) for NovaMart, a fictional online electr
 
 ## Run it
 
-Prerequisites: Docker with Docker Compose, Azure CLI, and `az login` with the account that has access to the Foundry project. No API keys are used anywhere: authentication is Entra ID through `DefaultAzureCredential`, which reuses your `az login` (your `~/.azure` is mounted into the containers).
+Prerequisites:
+
+- Docker with Docker Compose.
+- Azure CLI, signed in with `az login` as an account that has the **Azure AI User** role (or higher) on the Foundry project.
+- No API keys are used anywhere: authentication is Entra ID through `DefaultAzureCredential`, which reuses your `az login`. Your `~/.azure` folder is mounted into the containers (`${HOME}/.azure` in `compose.yaml`). This works as is on Linux, macOS and WSL. On Windows without WSL, `HOME` may be unset, so set it to your user folder first.
 
 1. `cp .env.example .env`, then set `FOUNDRY_PROJECT_ENDPOINT` (Foundry portal → project → Overview) and `HOST_UID`/`HOST_GID` (`id -u` / `id -g`).
 2. `docker compose build`
-3. `docker compose run --rm setup` — creates or reuses the vector store and publishes a new version of the agent `novamart-support-agent`
+3. `docker compose run --rm setup` — **only needed the first time.** Creates or reuses the vector store and publishes the agent `novamart-support-agent`. Every run publishes a new agent version, so skip this step if the agent already exists in the project: the app always uses the latest version.
 4. `docker compose run --rm cli` — chat in the terminal (type `exit` to quit)
 5. `docker compose run --rm tests` — 139 offline unit tests
 6. `docker compose run --rm integration` — live tests against the Foundry project
-7. `docker compose run --rm eval` — evaluation, writes `eval/results/`
+7. `docker compose run --rm eval` — evaluation, writes `eval/results/` (overwrites the committed results)
+
+When you're done, `docker compose down` stops and removes every running container (API, UI, tracing).
 
 ### Web UI (Chainlit + FastAPI)
 
-1. `docker compose up -d api ui` — then open http://localhost:8000
+1. `docker compose up -d api ui` — then open http://localhost:8000. Port 8000 is fixed in `compose.yaml`; only the API's host port can be changed (`API_PORT`).
 2. Chat as usual: an animated three-dot loader shows while the agent works, replies stream in word by word, sources appear under each answer, and escalated replies carry an **"Escalated to a NovaMart support specialist"** badge. While a reply is running the message box is disabled ("NovaMart is replying…") and there is no Stop button, so turns can't overlap; the API also rejects a second message for a busy conversation with HTTP 409.
 
 The UI talks to the FastAPI backend over HTTP only (`http://localhost:8081`, override the host port with `API_PORT`):
@@ -36,12 +42,15 @@ Each conversation is limited to 10 messages per minute (HTTP 429 with a friendly
 
 Escalations are appended to [escalations.log](escalations.log) (one JSON object per line). Off-topic refusals (strikes) are logged to `logs/refusals.jsonl` with the strike number and message length only, never the message text.
 
+Stop the UI and API with `docker compose down`.
+
 ### See traces (OpenTelemetry → Aspire Dashboard)
 
 The project has no Application Insights connection, so Foundry's Tracing view stays empty. Traces go to a local .NET Aspire Dashboard instead:
 
 1. `docker compose up -d tracing` — then open http://localhost:18888
 2. `docker compose run --rm -e NOVAMART_TRACING=otlp cli` — chat as usual (or set `NOVAMART_TRACING=otlp` in `.env`)
+   For the web UI, set `NOVAMART_TRACING=otlp` in `.env` and run `docker compose up -d api ui tracing`. The API makes the agent calls, so its traces show up in the same way.
 3. In the dashboard, open **Traces → customer turn**: one span per model call (`invoke_agent`, from the Azure SDK's GenAI instrumentation) and one per local tool call (`execute_tool get_order_status`, …) with timings and token counts.
 
 By default, tool spans record the tool name and result flags only (found, escalated, order count), never emails or order details. To inspect a conversation, run with `-e OTEL_INSTRUMENTATION_GENAI_CAPTURE_MESSAGE_CONTENT=true`: the `invoke_agent` spans then show the customer message, the tool call and the reply in Aspire's GenAI view (✧), and each `execute_tool` span shows the tool's arguments and output (`gen_ai.tool.call.arguments`, `gen_ai.tool.call.result`). This content can include personal data, so it stays off by default. In production the same spans would go to Application Insights (Foundry Tracing) by swapping the exporter.
@@ -51,10 +60,12 @@ By default, tool spans record the tool name and result flags only (found, escala
 ```mermaid
 flowchart LR
     subgraph Local["docker compose (local)"]
-        CLI["presentation<br/>cli · setup"]
+        UI["Chainlit UI<br/>:8000"]
+        CLI["presentation<br/>cli · setup · FastAPI :8081"]
         SVC["domain<br/>SupportService · tools · rules · ports"]
-        DATA["data<br/>JSON orders · sessions · JSONL log · Foundry gateway"]
+        DATA["data<br/>JSON orders · sessions (memory / SQLite) · JSONL logs · Foundry gateway"]
         ORD[("orders.json")]
+        DB[("sessions.db")]
         LOG[("escalations.log")]
     end
     subgraph Foundry["Microsoft Foundry"]
@@ -62,9 +73,11 @@ flowchart LR
         VS[("Vector store<br/>3 policy docs")]
         CF["Content filter + Prompt Shields"]
     end
+    UI -->|"HTTP / SSE"| CLI
     CLI --> SVC
     DATA -. implements ports .-> SVC
     DATA --> ORD
+    DATA --> DB
     DATA --> LOG
     DATA <-->|"responses · function_call ·<br/>function_call_output"| AG
     AG --- VS
@@ -78,7 +91,7 @@ One customer turn:
 3. If the model wants an order or escalation tool, the response contains `function_call` items. Our code runs the tool **locally** (the model never sees `orders.json`) and sends `function_call_output` back; the model then writes the reply.
 4. The service applies a code backup escalation rule, counts off-topic strikes, and returns the reply with its sources.
 
-**Code structure (Clean Architecture):** `domain/` holds models, rules, ports (interfaces) and services and has no Azure, OpenAI, file or database code; `data/` implements the ports; `presentation/` holds the CLI and setup command; `bootstrap.py` wires them. Replacing `orders.json` with a database is one new class in `data/` plus one line in `bootstrap.py`.
+**Code structure (Clean Architecture):** `domain/` holds models, rules, ports (interfaces) and services and has no Azure, OpenAI, file or database code; `data/` implements the ports; `presentation/` holds the CLI, the setup command and the FastAPI backend; `bootstrap.py` wires them. The Chainlit UI lives in `ui/` outside the package and only calls the API over HTTP. Replacing `orders.json` with a database is one new class in `data/` plus one line in `bootstrap.py`.
 
 ## Design decisions
 
