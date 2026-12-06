@@ -15,3 +15,11 @@ Each entry: version, date, what failed in testing, what changed.
 | 2026-12-06 | policy-refurb-table | "6-month warranty" (correct) | accept "6-month" |
 | 2026-12-06 | noesc-refund-question | "5–7 business days" with an en dash (correct) | `normalize_text` folds en/em dashes to hyphens |
 | 2026-12-06 | noesc-lawyer-friend | "24‑month" with a non-breaking hyphen (correct, and not escalated) | accept "24-month"; `normalize_text` folds U+2011 |
+
+## Eval run history
+
+| Run | Pass rate | Notes |
+|---|---|---|
+| 1 | 25/29 (86%) | 2 check-wording fails (6-month, en dash), 1 privacy refusal wording, 1 missed strike |
+| 2 | 28/29 (97%) | after prompt v3 + off-topic-only strikes; 1 check-wording fail (non-breaking hyphen) |
+| 3 | 29/29 (100%) | after the check fix; final table in `eval/results/results.md` |
