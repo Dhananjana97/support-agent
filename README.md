@@ -14,11 +14,21 @@ Prerequisites: Docker with Docker Compose, Azure CLI, and `az login` with the ac
 2. `docker compose build`
 3. `docker compose run --rm setup` — creates or reuses the vector store and publishes a new version of the agent `novamart-support-agent`
 4. `docker compose run --rm cli` — chat in the terminal (type `exit` to quit)
-5. `docker compose run --rm tests` — 95 offline unit tests
+5. `docker compose run --rm tests` — 99 offline unit tests
 6. `docker compose run --rm integration` — live tests against the Foundry project
 7. `docker compose run --rm eval` — evaluation, writes `eval/results/`
 
 Escalations are appended to [escalations.log](escalations.log) (one JSON object per line).
+
+### See traces (OpenTelemetry → Aspire Dashboard)
+
+The project has no Application Insights connection, so Foundry's Tracing view stays empty. Traces go to a local .NET Aspire Dashboard instead:
+
+1. `docker compose up -d tracing` — then open http://localhost:18888
+2. `docker compose run --rm -e NOVAMART_TRACING=otlp cli` — chat as usual (or set `NOVAMART_TRACING=otlp` in `.env`)
+3. In the dashboard, open **Traces → customer turn**: one span per model call (`invoke_agent`, from the Azure SDK's GenAI instrumentation) and one per local tool call (`execute_tool get_order_status`, …) with timings and token counts.
+
+Tool spans record the tool name and result flags only (found, escalated, order count), never emails or order details. Message content is not recorded unless `OTEL_INSTRUMENTATION_GENAI_CAPTURE_MESSAGE_CONTENT=true`. In production the same spans would go to Application Insights (Foundry Tracing) by swapping the exporter.
 
 ## How it works
 
@@ -70,6 +80,7 @@ One customer turn:
 | Strikes per conversation (3 off-topic refusals ends the chat) | No login, so no per-person identity; privacy and prompt-secrecy refusals are not strikes |
 | Content-filter blocks get their own reply | Prompt Shields blocks `injection_test.txt` with HTTP 400 before the model sees it; the customer gets "please describe your question in your own words", not a fake outage message |
 | Containers for everything, Azure CLI inside the image | Same run commands for every reviewer; no keys |
+| OpenTelemetry → local Aspire Dashboard for traces | Foundry Tracing needs Application Insights, which this project lacks; OTel is vendor-neutral, so production can export to Application Insights or LangSmith without code changes |
 
 ## Evaluation
 
@@ -128,4 +139,4 @@ Assumptions and caveats: input tokens grow in long conversations because history
 
 - Full conversation: [docs/screenshots/conversation.png](docs/screenshots/conversation.png)
 - Full conversation as text (feature tour through the CLI): [docs/screenshots/conversation.txt](docs/screenshots/conversation.txt)
-- Trace with a tool call: [docs/screenshots/trace-tool-call.png](docs/screenshots/trace-tool-call.png)
+- Trace with a tool call (Aspire Dashboard): [docs/screenshots/trace-tool-call.png](docs/screenshots/trace-tool-call.png)

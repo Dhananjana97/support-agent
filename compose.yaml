@@ -29,3 +29,9 @@ services:
   eval:
     <<: *app
     command: python -m eval.run_eval
+  tracing:
+    image: mcr.microsoft.com/dotnet/aspire-dashboard:13.6.4
+    environment:
+      - ASPIRE_DASHBOARD_UNSECURED_ALLOW_ANONYMOUS=true
+    ports:
+      - "18888:18888"
