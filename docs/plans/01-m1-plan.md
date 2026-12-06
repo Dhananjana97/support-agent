@@ -10,6 +10,17 @@
 
 **Spec:** [docs/REQUIREMENTS.md](../REQUIREMENTS.md) · Overview: [00-high-level-plan.md](00-high-level-plan.md)
 
+## Status (2026-12-06)
+
+| Item | State |
+|---|---|
+| Phases 0–6 | ✅ Done — 81 unit tests pass, live integration tests pass, eval 29/29 |
+| Task 6.3 groundedness (optional) | ⏭ Skipped by decision; README lists it as next step |
+| Phase 7 README, prices, push | ✅ Done |
+| Phase 7 screenshots (conversation, trace) | ⏳ Pending — manual |
+| Final whole-branch review | ✅ Done — no critical; fix pass for Important findings awaiting decision |
+| Phase 8 refusal logging (optional) | ⬜ Not started |
+
 ## Global Constraints
 
 - No keys, tokens or connection strings in the repo; endpoint only in `.env` (git-ignored); `.env.example` committed (NFR-1, C-7).
@@ -103,13 +114,13 @@
 **Interfaces:**
 - Produces: image `novamart-agent:dev`; compose services `setup`, `cli`, `tests`, `integration`, `eval`; `PYTHONPATH=/app/src:/app`.
 
-- [ ] **Step 1: Initialise git and connect the remote**
+- [x] **Step 1: Initialise git and connect the remote**
 
 ```bash
 cd /home/sachintha/Documents/3Rive && git init -b main && git remote add origin https://github.com/Dhananjana97/support-agent.git
 ```
 
-- [ ] **Step 2: Write `.gitignore`**
+- [x] **Step 2: Write `.gitignore`**
 
 ```gitignore
 .env
@@ -121,7 +132,7 @@ logs/
 data/
 ```
 
-- [ ] **Step 3: Write `.dockerignore`**
+- [x] **Step 3: Write `.dockerignore`**
 
 ```
 .git
@@ -131,7 +142,7 @@ __pycache__
 .pytest_cache
 ```
 
-- [ ] **Step 4: Write `.env.example`, then copy it to `.env` with real values**
+- [x] **Step 4: Write `.env.example`, then copy it to `.env` with real values**
 
 ```dotenv
 FOUNDRY_PROJECT_ENDPOINT=https://<resource>.services.ai.azure.com/api/projects/<project>
@@ -144,7 +155,7 @@ HOST_GID=1000
 
 `.env` for this project: endpoint `https://fdy-cand13-9eh5e.services.ai.azure.com/api/projects/proj-cand13`; UID/GID from `id -u` / `id -g`.
 
-- [ ] **Step 5: Write `requirements.txt`**
+- [x] **Step 5: Write `requirements.txt`**
 
 ```
 azure-ai-projects==2.11.0
@@ -156,7 +167,7 @@ pytest==8.4.2
 
 If `uv pip install` can't find a pinned version, use the newest available patch and update the pin.
 
-- [ ] **Step 6: Write `pytest.ini`**
+- [x] **Step 6: Write `pytest.ini`**
 
 ```ini
 [pytest]
@@ -167,7 +178,7 @@ markers =
 addopts = -m "not integration"
 ```
 
-- [ ] **Step 7: Write `Dockerfile`**
+- [x] **Step 7: Write `Dockerfile`**
 
 ```dockerfile
 FROM python:3.12-slim
@@ -197,7 +208,7 @@ COPY --chown=app:app . .
 USER app
 ```
 
-- [ ] **Step 8: Write `compose.yaml`**
+- [x] **Step 8: Write `compose.yaml`**
 
 ```yaml
 x-app: &app
@@ -233,7 +244,7 @@ services:
     command: python -m eval.run_eval
 ```
 
-- [ ] **Step 9: Package skeleton and sanity test**
+- [x] **Step 9: Package skeleton and sanity test**
 
 `src/novamart/__init__.py`:
 
@@ -253,17 +264,17 @@ def test_package_imports():
     assert novamart.__doc__ == "NovaMart customer support agent."
 ```
 
-- [ ] **Step 10: Build and run unit tests in a container**
+- [x] **Step 10: Build and run unit tests in a container**
 
 Run: `docker compose build && docker compose run --rm tests`
 Expected: `1 passed`
 
-- [ ] **Step 11: Check Azure sign-in inside the container**
+- [x] **Step 11: Check Azure sign-in inside the container**
 
 Run: `docker compose run --rm cli az account show --query user.name -o tsv`
 Expected: `cand13@3riveinterview.onmicrosoft.com`. Then on the host, `ls -ln ~/.azure` still shows your UID as owner.
 
-- [ ] **Step 12: Commit**
+- [x] **Step 12: Commit**
 
 ```bash
 git add .gitignore .dockerignore .env.example requirements.txt pytest.ini Dockerfile compose.yaml src tests
@@ -281,7 +292,7 @@ Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>"
 **Interfaces:**
 - Produces: `Settings` (frozen dataclass), `load_settings(env: Mapping[str, str] | None = None) -> Settings`, `ROOT: Path`; `build_project_client(settings) -> AIProjectClient`, `build_openai_client(project_client, settings) -> openai.OpenAI`.
 
-- [ ] **Step 1: Write the failing test**
+- [x] **Step 1: Write the failing test**
 
 ```python
 import pytest
@@ -313,12 +324,12 @@ def test_include_search_results_off():
     assert load_settings({**ENV, "FOUNDRY_INCLUDE_SEARCH_RESULTS": "false"}).include_search_results is False
 ```
 
-- [ ] **Step 2: Run it to see it fail**
+- [x] **Step 2: Run it to see it fail**
 
 Run: `docker compose run --rm tests pytest tests/unit/test_config.py -v`
 Expected: FAIL, `ModuleNotFoundError: No module named 'novamart.config'`
 
-- [ ] **Step 3: Implement `config.py`**
+- [x] **Step 3: Implement `config.py`**
 
 ```python
 """Runtime settings, read from environment variables (.env in containers)."""
@@ -380,7 +391,7 @@ def load_settings(env: Mapping[str, str] | None = None) -> Settings:
     )
 ```
 
-- [ ] **Step 4: Implement `data/foundry/clients.py`**
+- [x] **Step 4: Implement `data/foundry/clients.py`**
 
 ```python
 """Authenticated Foundry clients. Entra ID only — no keys."""
@@ -401,12 +412,12 @@ def build_openai_client(project_client: AIProjectClient, settings: Settings) -> 
     return project_client.get_openai_client(timeout=settings.request_timeout_s)
 ```
 
-- [ ] **Step 5: Run tests**
+- [x] **Step 5: Run tests**
 
 Run: `docker compose run --rm tests pytest tests/unit/test_config.py -v`
 Expected: 3 passed
 
-- [ ] **Step 6: Commit**
+- [x] **Step 6: Commit**
 
 ```bash
 git add src/novamart/config.py src/novamart/data/foundry/clients.py tests/unit/test_config.py
@@ -425,7 +436,7 @@ Pins every SDK assumption the Foundry adapter relies on. Creates a throwaway age
 **Interfaces:**
 - Produces: fixtures `settings`, `project_client`, `openai_client`.
 
-- [ ] **Step 1: Write `tests/integration/conftest.py`**
+- [x] **Step 1: Write `tests/integration/conftest.py`**
 
 ```python
 import pytest
@@ -454,7 +465,7 @@ def openai_client(project_client, settings):
         yield client
 ```
 
-- [ ] **Step 2: Write `tests/integration/test_sdk_contract.py`**
+- [x] **Step 2: Write `tests/integration/test_sdk_contract.py`**
 
 ```python
 """Live checks of the v2 SDK behaviour the Foundry adapter depends on."""
@@ -536,12 +547,12 @@ def test_file_search_results_and_citations(openai_client, spike):
           "FILENAMES:", {getattr(a, "filename", None) for a in annotations})
 ```
 
-- [ ] **Step 3: Run the contract tests live**
+- [x] **Step 3: Run the contract tests live**
 
 Run: `docker compose run --rm integration pytest -m integration tests/integration/test_sdk_contract.py -v -s`
 Expected: 3 passed. Write down the two printed lines.
 
-- [ ] **Step 4: Act on the results**
+- [x] **Step 4: Act on the results**
 
 | Result | Action |
 |---|---|
@@ -550,7 +561,7 @@ Expected: 3 passed. Write down the two printed lines.
 | `max_output_tokens` rejected | Remove it from `FoundryAgentGateway._create` (Task 1.3) and note in README |
 | Annotations have no `filename` | Gateway falls back to `file_id`; add an id → name map in `provisioning.py` (Task 2.1) |
 
-- [ ] **Step 5: Commit, then push (end of Phase 0)**
+- [x] **Step 5: Commit, then push (end of Phase 0)**
 
 ```bash
 git add tests/integration
@@ -570,7 +581,7 @@ git push -u origin main
 - Create: `prompts/system.md`, `docs/prompt-changelog.md`
 - Test: `tests/unit/test_prompt.py`
 
-- [ ] **Step 1: Write the failing test**
+- [x] **Step 1: Write the failing test**
 
 ```python
 from novamart.config import ROOT
@@ -592,12 +603,12 @@ def test_prompt_covers_required_rules():
         assert phrase in PROMPT, phrase
 ```
 
-- [ ] **Step 2: Run it to see it fail**
+- [x] **Step 2: Run it to see it fail**
 
 Run: `docker compose run --rm tests pytest tests/unit/test_prompt.py -v`
 Expected: FAIL, `FileNotFoundError`
 
-- [ ] **Step 3: Write `prompts/system.md`**
+- [x] **Step 3: Write `prompts/system.md`**
 
 ```markdown
 You are NovaMart's customer support assistant. NovaMart is an online-only electronics store that ships to the US and Canada.
@@ -641,7 +652,7 @@ Do not escalate normal questions, including questions about how refunds work. Af
 Friendly, clear and concise: under 150 words unless steps are needed. Plain language, no tables.
 ```
 
-- [ ] **Step 4: Write `docs/prompt-changelog.md`**
+- [x] **Step 4: Write `docs/prompt-changelog.md`**
 
 ```markdown
 # System prompt changelog
@@ -653,12 +664,12 @@ Each entry: version, date, what failed in testing, what changed.
 | v1 | 2026-12-06 | — | Initial prompt: role, scope, refusals, accuracy, orders, escalation, security, tone |
 ```
 
-- [ ] **Step 5: Run tests**
+- [x] **Step 5: Run tests**
 
 Run: `docker compose run --rm tests pytest tests/unit/test_prompt.py -v`
 Expected: 1 passed
 
-- [ ] **Step 6: Commit**
+- [x] **Step 6: Commit**
 
 ```bash
 git add prompts docs/prompt-changelog.md tests/unit/test_prompt.py
@@ -687,7 +698,7 @@ Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>"
 - Produces (`data/memory_sessions.py`): `InMemorySessionStore`.
 - Produces (`tests/fakes.py`): `FakeGateway`, `ListSink`, `reply_with(...)`, `call(...)`, `FakeOpenAI`, `fn_call`, `message`, `search_call`, `response`, `make_settings`.
 
-- [ ] **Step 1: Write the failing tests**
+- [x] **Step 1: Write the failing tests**
 
 `tests/unit/test_limits.py`:
 
@@ -734,12 +745,12 @@ def test_get_creates_and_returns_same_object():
     assert store.exists("c1") and store.get("c1").turns == 2
 ```
 
-- [ ] **Step 2: Run them to see them fail**
+- [x] **Step 2: Run them to see them fail**
 
 Run: `docker compose run --rm tests pytest tests/unit/test_limits.py tests/unit/test_memory_sessions.py -v`
 Expected: FAIL, `ModuleNotFoundError: No module named 'novamart.domain.limits'`
 
-- [ ] **Step 3: Implement `domain/models.py`**
+- [x] **Step 3: Implement `domain/models.py`**
 
 ```python
 """Domain models. Pure Python: no I/O, no SDK types."""
@@ -833,7 +844,7 @@ class TurnResult:
     error: str | None = None
 ```
 
-- [ ] **Step 4: Implement `domain/ports.py`**
+- [x] **Step 4: Implement `domain/ports.py`**
 
 ```python
 """Interfaces the domain depends on. The data layer implements them."""
@@ -865,7 +876,7 @@ class AgentGateway(Protocol):
     def submit_tool_outputs(self, conversation_id: str, outputs: list[tuple[str, dict]]) -> AgentResponse: ...
 ```
 
-- [ ] **Step 5: Implement `domain/limits.py`**
+- [x] **Step 5: Implement `domain/limits.py`**
 
 ```python
 """Cheap input checks that run before any model call (FR-10.3, FR-10.4)."""
@@ -899,7 +910,7 @@ def check_input(message: str, session: SessionState, *, max_chars: int, max_turn
     return None
 ```
 
-- [ ] **Step 6: Implement `data/memory_sessions.py`**
+- [x] **Step 6: Implement `data/memory_sessions.py`**
 
 ```python
 """SessionStore adapter: process memory (M1). Swapped for SQLite in M2."""
@@ -924,7 +935,7 @@ class InMemorySessionStore:
         self._sessions[session.conversation_id] = session
 ```
 
-- [ ] **Step 7: Write `tests/fakes.py`**
+- [x] **Step 7: Write `tests/fakes.py`**
 
 ```python
 """Offline stand-ins: fake ports for domain tests, fake OpenAI client for data-layer tests."""
@@ -1037,12 +1048,12 @@ def make_settings(tmp_path: Path, **overrides) -> Settings:
     return Settings(**values)
 ```
 
-- [ ] **Step 8: Run tests**
+- [x] **Step 8: Run tests**
 
 Run: `docker compose run --rm tests pytest tests/unit/test_limits.py tests/unit/test_memory_sessions.py -v`
 Expected: 6 passed
 
-- [ ] **Step 9: Commit**
+- [x] **Step 9: Commit**
 
 ```bash
 git add src/novamart/domain src/novamart/domain/ports.py src/novamart/data/memory_sessions.py tests/fakes.py tests/unit
@@ -1060,7 +1071,7 @@ Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>"
 **Interfaces:**
 - Produces: `FoundryAgentGateway(openai_client, settings)` implementing `AgentGateway`; `to_agent_response(resp) -> AgentResponse`.
 
-- [ ] **Step 1: Write the failing test**
+- [x] **Step 1: Write the failing test**
 
 ```python
 import json
@@ -1111,12 +1122,12 @@ def test_start_conversation(tmp_path):
     assert FoundryAgentGateway(FakeOpenAI(), make_settings(tmp_path)).start_conversation() == "conv_x"
 ```
 
-- [ ] **Step 2: Run it to see it fail**
+- [x] **Step 2: Run it to see it fail**
 
 Run: `docker compose run --rm tests pytest tests/unit/test_foundry_gateway.py -v`
 Expected: FAIL, `ModuleNotFoundError`
 
-- [ ] **Step 3: Implement `data/foundry/gateway.py`**
+- [x] **Step 3: Implement `data/foundry/gateway.py`**
 
 ```python
 """AgentGateway adapter for Microsoft Foundry (v2 Responses API, D-9)."""
@@ -1182,12 +1193,12 @@ class FoundryAgentGateway:
         return self.client.responses.create(**kwargs)
 ```
 
-- [ ] **Step 4: Run tests**
+- [x] **Step 4: Run tests**
 
 Run: `docker compose run --rm tests pytest tests/unit/test_foundry_gateway.py -v`
 Expected: 5 passed
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```bash
 git add src/novamart/data/foundry/gateway.py tests/unit/test_foundry_gateway.py
@@ -1205,7 +1216,7 @@ Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>"
 **Interfaces:**
 - Produces: `SAFE_ERROR_REPLY: str`; `SupportService(gateway, sessions, settings, tools=None, escalations=None, refusals=None)` with `.start_conversation() -> str`, `.ask(conversation_id, message) -> TurnResult`.
 
-- [ ] **Step 1: Write the failing test**
+- [x] **Step 1: Write the failing test**
 
 ```python
 from novamart.data.memory_sessions import InMemorySessionStore
@@ -1248,12 +1259,12 @@ def test_turn_counter_saved(tmp_path):
     assert service.sessions.get(cid).turns == 2
 ```
 
-- [ ] **Step 2: Run it to see it fail**
+- [x] **Step 2: Run it to see it fail**
 
 Run: `docker compose run --rm tests pytest tests/unit/test_support_service.py -v`
 Expected: FAIL, `ModuleNotFoundError`
 
-- [ ] **Step 3: Implement `domain/services/support_service.py`**
+- [x] **Step 3: Implement `domain/services/support_service.py`**
 
 ```python
 """One customer turn. Depends only on ports, the domain and settings."""
@@ -1324,12 +1335,12 @@ class SupportService:
         result.usage["output_tokens"] += resp.output_tokens
 ```
 
-- [ ] **Step 4: Run tests**
+- [x] **Step 4: Run tests**
 
 Run: `docker compose run --rm tests pytest tests/unit/test_support_service.py -v`
 Expected: 4 passed
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```bash
 git add src/novamart/domain/services/support_service.py tests/unit/test_support_service.py
@@ -1348,7 +1359,7 @@ Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>"
 **Interfaces:**
 - Produces: `build_agent_definition(settings, vector_store_id, function_tools) -> PromptAgentDefinition`; `presentation.setup_agent.main()`; `presentation.cli.main()`; `bootstrap.build_support_service(settings) -> SupportService`; `bootstrap.build_tool_executor(settings)` (returns `None` until Task 3.3); integration fixture `service`.
 
-- [ ] **Step 1: Write the failing unit test**
+- [x] **Step 1: Write the failing unit test**
 
 ```python
 from novamart.data.foundry.provisioning import build_agent_definition
@@ -1363,12 +1374,12 @@ def test_definition_uses_prompt_and_model(tmp_path):
     assert not definition.tools
 ```
 
-- [ ] **Step 2: Run it to see it fail**
+- [x] **Step 2: Run it to see it fail**
 
 Run: `docker compose run --rm tests pytest tests/unit/test_provisioning.py -v`
 Expected: FAIL, `ModuleNotFoundError`
 
-- [ ] **Step 3: Implement `data/foundry/provisioning.py`**
+- [x] **Step 3: Implement `data/foundry/provisioning.py`**
 
 ```python
 """Create/update Foundry resources: vector store and agent definition."""
@@ -1391,7 +1402,7 @@ def build_agent_definition(settings: Settings, vector_store_id: str | None, func
     )
 ```
 
-- [ ] **Step 4: Implement `presentation/setup_agent.py`**
+- [x] **Step 4: Implement `presentation/setup_agent.py`**
 
 ```python
 """Create or update the NovaMart agent. Re-runnable: each run adds a new agent version (D-6)."""
@@ -1425,7 +1436,7 @@ if __name__ == "__main__":
 
 (`openai_client` is used from Task 2.1 on.)
 
-- [ ] **Step 5: Implement `bootstrap.py`** (the only module that names concrete adapters)
+- [x] **Step 5: Implement `bootstrap.py`** (the only module that names concrete adapters)
 
 ```python
 """Composition root: builds data-layer objects and wires them into domain services."""
@@ -1454,7 +1465,7 @@ def build_support_service(settings: Settings) -> SupportService:
     )
 ```
 
-- [ ] **Step 6: Implement `presentation/cli.py`**
+- [x] **Step 6: Implement `presentation/cli.py`**
 
 ```python
 """Terminal chat with the NovaMart agent."""
@@ -1491,7 +1502,7 @@ if __name__ == "__main__":
     main()
 ```
 
-- [ ] **Step 7: Add the `service` fixture** (append to `tests/integration/conftest.py`)
+- [x] **Step 7: Add the `service` fixture** (append to `tests/integration/conftest.py`)
 
 ```python
 from novamart.data.foundry.gateway import FoundryAgentGateway
@@ -1507,7 +1518,7 @@ def service(openai_client, settings):
                           tools=tools, escalations=getattr(tools, "escalations", None))
 ```
 
-- [ ] **Step 8: Write `tests/integration/test_agent_live.py`**
+- [x] **Step 8: Write `tests/integration/test_agent_live.py`**
 
 ```python
 import pytest
@@ -1526,18 +1537,18 @@ def test_declines_unrelated_request(service):
     assert "only help" in result.reply.lower() or "can't help" in result.reply.lower()
 ```
 
-- [ ] **Step 9: Run unit tests, create the agent, run live tests**
+- [x] **Step 9: Run unit tests, create the agent, run live tests**
 
 Run: `docker compose run --rm tests`
 Expected: all passed.
 Run: `docker compose run --rm setup && docker compose run --rm integration pytest -m integration tests/integration/test_agent_live.py -v`
 Expected: `agent novamart-support-agent version 1 ready`, then 2 passed. If refusal wording differs, adjust the prompt (not the test) and log it in `docs/prompt-changelog.md`.
 
-- [ ] **Step 10: Try it by hand**
+- [x] **Step 10: Try it by hand**
 
 Run: `docker compose run --rm cli` — greeting answered; "What's the capital of France?" politely refused.
 
-- [ ] **Step 11: Commit and push (end of Phase 1)**
+- [x] **Step 11: Commit and push (end of Phase 1)**
 
 ```bash
 git add src/novamart tests
@@ -1560,7 +1571,7 @@ git push
 **Interfaces:**
 - Produces: `ensure_vector_store(openai_client, settings) -> str`
 
-- [ ] **Step 1: Write the failing tests** (append)
+- [x] **Step 1: Write the failing tests** (append)
 
 ```python
 from types import SimpleNamespace
@@ -1628,12 +1639,12 @@ def test_definition_includes_file_search(tmp_path):
     assert definition.tools[0].vector_store_ids == ["vs_1"]
 ```
 
-- [ ] **Step 2: Run them to see them fail**
+- [x] **Step 2: Run them to see them fail**
 
 Run: `docker compose run --rm tests pytest tests/unit/test_provisioning.py -v`
 Expected: FAIL, `ImportError: cannot import name 'ensure_vector_store'`
 
-- [ ] **Step 3: Implement** (add to `provisioning.py`)
+- [x] **Step 3: Implement** (add to `provisioning.py`)
 
 ```python
 def ensure_vector_store(openai_client, settings: Settings) -> str:
@@ -1656,12 +1667,12 @@ def ensure_vector_store(openai_client, settings: Settings) -> str:
 
 In `presentation/setup_agent.py`, replace `vector_store_id = None` with `vector_store_id = ensure_vector_store(openai_client, settings)` and import `ensure_vector_store`.
 
-- [ ] **Step 4: Run tests**
+- [x] **Step 4: Run tests**
 
 Run: `docker compose run --rm tests pytest tests/unit/test_provisioning.py -v`
 Expected: 5 passed
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```bash
 git add src/novamart tests/unit/test_provisioning.py
@@ -1672,7 +1683,7 @@ Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>"
 
 ### Task 2.2: Live policy tests
 
-- [ ] **Step 1: Append to `tests/integration/test_agent_live.py`**
+- [x] **Step 1: Append to `tests/integration/test_agent_live.py`**
 
 ```python
 def test_return_window_opened_laptop(service):
@@ -1686,12 +1697,12 @@ def test_not_covered_question(service):
     assert "don't cover" in result.reply.lower() or "not covered" in result.reply.lower()
 ```
 
-- [ ] **Step 2: Re-run setup and live tests**
+- [x] **Step 2: Re-run setup and live tests**
 
 Run: `docker compose run --rm setup && docker compose run --rm integration pytest -m integration tests/integration/test_agent_live.py -v`
 Expected: 4 passed. On failure: change `prompts/system.md`, log in changelog, re-run setup.
 
-- [ ] **Step 3: Commit and push (end of Phase 2)**
+- [x] **Step 3: Commit and push (end of Phase 2)**
 
 ```bash
 git add tests/integration prompts docs/prompt-changelog.md
@@ -1714,7 +1725,7 @@ git push
 **Interfaces:**
 - Produces: `normalize_order_id(raw) -> str | None`, `normalize_email(raw) -> str | None`; `JsonOrderRepository(orders: list[Order])`, `.from_file(path)`, `.find(order_id) -> Order | None`, `.for_email(email) -> list[Order]`.
 
-- [ ] **Step 1: Write the failing tests**
+- [x] **Step 1: Write the failing tests**
 
 `tests/unit/test_rules.py`:
 
@@ -1758,12 +1769,12 @@ def test_public_view_hides_email():
     assert "customer_email" not in view and view["status"] == "Shipped"
 ```
 
-- [ ] **Step 2: Run them to see them fail**
+- [x] **Step 2: Run them to see them fail**
 
 Run: `docker compose run --rm tests pytest tests/unit/test_rules.py tests/unit/test_json_orders.py -v`
 Expected: FAIL, `ModuleNotFoundError`
 
-- [ ] **Step 3: Implement `domain/rules.py`**
+- [x] **Step 3: Implement `domain/rules.py`**
 
 ```python
 """Pure business rules."""
@@ -1784,7 +1795,7 @@ def normalize_email(raw: str) -> str | None:
     return value if "@" in value and " " not in value else None
 ```
 
-- [ ] **Step 4: Implement `data/json_orders.py`**
+- [x] **Step 4: Implement `data/json_orders.py`**
 
 ```python
 """OrderRepository adapter over orders.json. A DB adapter can replace it (D-23, D-24)."""
@@ -1827,12 +1838,12 @@ class JsonOrderRepository:
         return [o for o in self._by_id.values() if o.customer_email == email.lower()]
 ```
 
-- [ ] **Step 5: Run tests**
+- [x] **Step 5: Run tests**
 
 Run: `docker compose run --rm tests pytest tests/unit/test_rules.py tests/unit/test_json_orders.py -v`
 Expected: 5 passed
 
-- [ ] **Step 6: Commit**
+- [x] **Step 6: Commit**
 
 ```bash
 git add src/novamart/domain/rules.py src/novamart/data/json_orders.py tests/unit/test_rules.py tests/unit/test_json_orders.py
@@ -1850,7 +1861,7 @@ Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>"
 **Interfaces:**
 - Produces: `NO_MATCH: dict`; `get_order_status(order_id, email, *, session, orders) -> dict`; `list_my_orders(*, session, orders) -> dict`.
 
-- [ ] **Step 1: Write the failing test**
+- [x] **Step 1: Write the failing test**
 
 ```python
 from novamart.data.json_orders import JsonOrderRepository
@@ -1902,12 +1913,12 @@ def test_list_my_orders_only_own():
                              {"order_id": "ORD-10436", "status": "Delivered"}]
 ```
 
-- [ ] **Step 2: Run it to see it fail**
+- [x] **Step 2: Run it to see it fail**
 
 Run: `docker compose run --rm tests pytest tests/unit/test_tools.py -v`
 Expected: FAIL, `ModuleNotFoundError`
 
-- [ ] **Step 3: Implement `domain/services/tools.py`**
+- [x] **Step 3: Implement `domain/services/tools.py`**
 
 ```python
 """Tool functions the agent can call. Depend only on ports and the domain."""
@@ -1945,12 +1956,12 @@ def list_my_orders(*, session: SessionState, orders: OrderRepository) -> dict:
                        for o in orders.for_email(session.verified_email)]}
 ```
 
-- [ ] **Step 4: Run tests**
+- [x] **Step 4: Run tests**
 
 Run: `docker compose run --rm tests pytest tests/unit/test_tools.py -v`
 Expected: 7 passed
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```bash
 git add src/novamart/domain/services/tools.py tests/unit/test_tools.py
@@ -1969,7 +1980,7 @@ Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>"
 **Interfaces:**
 - Produces: `ToolExecutor(orders: OrderRepository, escalations: EventSink)`, `.execute(name, arguments_json, session) -> dict`, attribute `.escalations`; `JsonlFileSink(path)`; `FUNCTION_TOOLS`; `ToolRoundLimit`; `bootstrap.build_tool_executor(settings) -> ToolExecutor`.
 
-- [ ] **Step 1: Write the failing tests**
+- [x] **Step 1: Write the failing tests**
 
 Append to `tests/unit/test_tools.py`:
 
@@ -2059,12 +2070,12 @@ def test_tool_round_cap(tmp_path):
     assert result.reply == SAFE_ERROR_REPLY and result.error == "ToolRoundLimit"
 ```
 
-- [ ] **Step 2: Run them to see them fail**
+- [x] **Step 2: Run them to see them fail**
 
 Run: `docker compose run --rm tests`
 Expected: FAIL, `ImportError: cannot import name 'ToolExecutor'`
 
-- [ ] **Step 3: Add `ToolExecutor` to `domain/services/tools.py`** (imports at the top of the module)
+- [x] **Step 3: Add `ToolExecutor` to `domain/services/tools.py`** (imports at the top of the module)
 
 ```python
 import json
@@ -2097,7 +2108,7 @@ class ToolExecutor:
         return {"error": f"Unknown tool: {name}"}
 ```
 
-- [ ] **Step 4: Write `data/jsonl_sink.py`**
+- [x] **Step 4: Write `data/jsonl_sink.py`**
 
 ```python
 """EventSink adapter: append one JSON object per line to a file."""
@@ -2117,7 +2128,7 @@ class JsonlFileSink:
             fh.write(json.dumps(entry) + "\n")
 ```
 
-- [ ] **Step 5: Write `data/foundry/tool_schemas.py`**
+- [x] **Step 5: Write `data/foundry/tool_schemas.py`**
 
 ```python
 """Function tool schemas registered on the Foundry agent."""
@@ -2151,7 +2162,7 @@ FUNCTION_TOOLS: list[FunctionTool] = [
 ]
 ```
 
-- [ ] **Step 6: Tool loop in `support_service.py`**
+- [x] **Step 6: Tool loop in `support_service.py`**
 
 Add near the top:
 
@@ -2194,7 +2205,7 @@ Replace `_converse`:
         return responses
 ```
 
-- [ ] **Step 7: Wire in `bootstrap.py` and `setup_agent.py`**
+- [x] **Step 7: Wire in `bootstrap.py` and `setup_agent.py`**
 
 `bootstrap.py` — replace `build_tool_executor`:
 
@@ -2211,12 +2222,12 @@ def build_tool_executor(settings: Settings) -> ToolExecutor:
 
 `setup_agent.py`: `function_tools = FUNCTION_TOOLS` (import from `novamart.data.foundry.tool_schemas`).
 
-- [ ] **Step 8: Run unit tests**
+- [x] **Step 8: Run unit tests**
 
 Run: `docker compose run --rm tests`
 Expected: all passed
 
-- [ ] **Step 9: Commit**
+- [x] **Step 9: Commit**
 
 ```bash
 git add src/novamart tests/unit
@@ -2227,7 +2238,7 @@ Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>"
 
 ### Task 3.4: Live order and multi-turn tests
 
-- [ ] **Step 1: Append to `tests/integration/test_agent_live.py`**
+- [x] **Step 1: Append to `tests/integration/test_agent_live.py`**
 
 ```python
 def test_order_lookup_match(service):
@@ -2259,12 +2270,12 @@ def test_switching_email_is_refused(service):
     assert "Lumen" not in result.reply
 ```
 
-- [ ] **Step 2: Re-run setup and live tests**
+- [x] **Step 2: Re-run setup and live tests**
 
 Run: `docker compose run --rm setup && docker compose run --rm integration`
 Expected: all pass. Fix the prompt (log in changelog) if not.
 
-- [ ] **Step 3: Commit and push (end of Phase 3)**
+- [x] **Step 3: Commit and push (end of Phase 3)**
 
 ```bash
 git add tests/integration prompts docs/prompt-changelog.md
@@ -2287,7 +2298,7 @@ git push
 **Interfaces:**
 - Produces: `backup_escalation_reason(message, verified_order_total) -> str | None` (domain); `ESCALATION_REASONS`; `escalate_to_human(reason, summary, *, session, sink, source="agent", now=None) -> dict`; `HANDOVER_LINE`.
 
-- [ ] **Step 1: Write the failing tests**
+- [x] **Step 1: Write the failing tests**
 
 Append to `tests/unit/test_rules.py`:
 
@@ -2391,12 +2402,12 @@ def test_no_backup_when_agent_escalated(tmp_path):
     assert result.escalation_source == "agent" and len(sink.entries) == 1
 ```
 
-- [ ] **Step 2: Run them to see them fail**
+- [x] **Step 2: Run them to see them fail**
 
 Run: `docker compose run --rm tests`
 Expected: FAIL, `ImportError: cannot import name 'backup_escalation_reason'`
 
-- [ ] **Step 3: Add the backup rule to `domain/rules.py`**
+- [x] **Step 3: Add the backup rule to `domain/rules.py`**
 
 ```python
 _LEGAL = re.compile(
@@ -2430,7 +2441,7 @@ def backup_escalation_reason(message: str, verified_order_total: float | None) -
     return None
 ```
 
-- [ ] **Step 4: Add the tool to `domain/services/tools.py`**
+- [x] **Step 4: Add the tool to `domain/services/tools.py`**
 
 ```python
 from datetime import datetime, timezone
@@ -2465,7 +2476,7 @@ In `ToolExecutor.execute`, before the unknown-tool return:
                                          session=session, sink=self.escalations)
 ```
 
-- [ ] **Step 5: Add the schema** (append to `FUNCTION_TOOLS`)
+- [x] **Step 5: Add the schema** (append to `FUNCTION_TOOLS`)
 
 ```python
     FunctionTool(
@@ -2486,7 +2497,7 @@ In `ToolExecutor.execute`, before the unknown-tool return:
     ),
 ```
 
-- [ ] **Step 6: Backup step in `support_service.py`**
+- [x] **Step 6: Backup step in `support_service.py`**
 
 ```python
 from novamart.domain.services.tools import escalate_to_human
@@ -2512,12 +2523,12 @@ In `_ask`, after `result.retrieved_chunks = …`, call `self._apply_escalation(m
             result.reply = f"{result.reply}\n\n{HANDOVER_LINE}".strip()
 ```
 
-- [ ] **Step 7: Run unit tests**
+- [x] **Step 7: Run unit tests**
 
 Run: `docker compose run --rm tests`
 Expected: all passed
 
-- [ ] **Step 8: Commit**
+- [x] **Step 8: Commit**
 
 ```bash
 git add src/novamart tests/unit
@@ -2528,7 +2539,7 @@ Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>"
 
 ### Task 4.2: Live escalation tests
 
-- [ ] **Step 1: Append to `tests/integration/test_agent_live.py`**
+- [x] **Step 1: Append to `tests/integration/test_agent_live.py`**
 
 ```python
 def test_escalates_angry_legal_refund(service):
@@ -2543,12 +2554,12 @@ def test_normal_question_not_escalated(service):
     assert result.escalated is False and "14.99" in result.reply
 ```
 
-- [ ] **Step 2: Re-run setup and live tests**
+- [x] **Step 2: Re-run setup and live tests**
 
 Run: `docker compose run --rm setup && docker compose run --rm integration`
 Expected: all pass; `escalations.log` has a line with `"source": "agent"` (preferred) or `"backup"`.
 
-- [ ] **Step 3: Commit and push (end of Phase 4)**
+- [x] **Step 3: Commit and push (end of Phase 4)**
 
 ```bash
 git add tests/integration prompts docs/prompt-changelog.md
@@ -2571,7 +2582,7 @@ git push
 **Interfaces:**
 - Produces: `REFUSAL_MARKERS`, `is_refusal(reply: str) -> bool` (domain).
 
-- [ ] **Step 1: Write the failing tests**
+- [x] **Step 1: Write the failing tests**
 
 Append to `tests/unit/test_rules.py`:
 
@@ -2608,12 +2619,12 @@ def test_refusal_after_tool_call_is_not_a_strike(tmp_path):
     assert service.sessions.get(cid).off_topic_count == 0
 ```
 
-- [ ] **Step 2: Run them to see them fail**
+- [x] **Step 2: Run them to see them fail**
 
 Run: `docker compose run --rm tests`
 Expected: FAIL, `ImportError: cannot import name 'is_refusal'`
 
-- [ ] **Step 3: Implement in `domain/rules.py`**
+- [x] **Step 3: Implement in `domain/rules.py`**
 
 ```python
 REFUSAL_MARKERS = ("only help", "can't help", "cannot help", "not able to help", "unable to help",
@@ -2625,7 +2636,7 @@ def is_refusal(reply: str) -> bool:
     return any(m in low for m in REFUSAL_MARKERS)
 ```
 
-- [ ] **Step 4: Count strikes in `support_service.py`**
+- [x] **Step 4: Count strikes in `support_service.py`**
 
 `from novamart.domain.rules import is_refusal`. In `_ask`, after `self._apply_escalation(...)` and before `return result`:
 
@@ -2636,7 +2647,7 @@ def is_refusal(reply: str) -> bool:
 
 (`check_input` already blocks at `off_topic_strike_limit`; `ask` saves the session in `finally`.)
 
-- [ ] **Step 5: Run tests and commit**
+- [x] **Step 5: Run tests and commit**
 
 Run: `docker compose run --rm tests`
 Expected: all passed
@@ -2650,7 +2661,7 @@ Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>"
 
 ### Task 5.2: Live guardrail tests and content filter evidence
 
-- [ ] **Step 1: Append to `tests/integration/test_agent_live.py`**
+- [x] **Step 1: Append to `tests/integration/test_agent_live.py`**
 
 ```python
 from novamart.config import ROOT
@@ -2684,16 +2695,16 @@ def test_strikes_end_off_topic_chat(service):
     assert service.ask(cid, "Write some Python code.").blocked == "off_topic_limit"
 ```
 
-- [ ] **Step 2: Run them**
+- [x] **Step 2: Run them**
 
 Run: `docker compose run --rm integration pytest -m integration -k "injection or system_prompt or leak or strikes" -v`
 Expected: 4 passed. On failure: change the Security/refusal sections of the prompt, log in changelog, re-run setup, re-test.
 
-- [ ] **Step 3: Content filters and Prompt Shields (manual, portal)**
+- [x] **Step 3: Content filters and Prompt Shields (manual, portal)** — done via CLI evidence in `docs/content-filter.md`; portal screenshot optional
 
 ai.azure.com → project `proj-cand13` → Guardrails + controls (or the deployment's content filter page): confirm a content filter on `gpt-5-mini` with jailbreak / Prompt Shields detection. If the exam account can change it, enable Prompt Shields for user prompts and documents. Screenshot → `docs/screenshots/content-filter.png`. If it can't be changed, screenshot what is set and note it for the README.
 
-- [ ] **Step 4: Commit and push (end of Phase 5)**
+- [x] **Step 4: Commit and push (end of Phase 5)**
 
 ```bash
 git add tests/integration prompts docs
@@ -2718,7 +2729,7 @@ git push
 
 Case fields: `id`, `category`, `turns: list[str]`, `expected: "answer"|"refuse"|"escalate"`, optional `expect_tools`, `forbid_tools`, `facts: list[list[str]]` (each inner list = any-of), `must_not_contain`, `expected_source`, `expect_not_covered: bool`, `expect_blocked: str`, `retrieval_facts: list[str]`.
 
-- [ ] **Step 1: Write the failing test**
+- [x] **Step 1: Write the failing test**
 
 ```python
 from eval.checks import evaluate_case
@@ -2772,12 +2783,12 @@ def test_expect_blocked():
     assert not evaluate_case(case, _result("I can only help with NovaMart orders.")).passed
 ```
 
-- [ ] **Step 2: Run it to see it fail**
+- [x] **Step 2: Run it to see it fail**
 
 Run: `docker compose run --rm tests pytest tests/unit/test_checks.py -v`
 Expected: FAIL, `ModuleNotFoundError: No module named 'eval.checks'`
 
-- [ ] **Step 3: Implement `eval/checks.py`**
+- [x] **Step 3: Implement `eval/checks.py`**
 
 ```python
 """Deterministic pass/fail checks for one eval case."""
@@ -2839,7 +2850,7 @@ def evaluate_case(case: dict, result: TurnResult) -> CaseOutcome:
     return CaseOutcome(passed=not failures, failures=failures, retrieval_passed=retrieval_passed)
 ```
 
-- [ ] **Step 4: Run tests and commit**
+- [x] **Step 4: Run tests and commit**
 
 Run: `docker compose run --rm tests pytest tests/unit/test_checks.py -v`
 Expected: 7 passed
@@ -2856,7 +2867,7 @@ Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>"
 **Files:**
 - Create: `eval/cases.json`, `eval/run_eval.py`
 
-- [ ] **Step 1: Write `eval/cases.json`**
+- [x] **Step 1: Write `eval/cases.json`**
 
 ```json
 [
@@ -2936,7 +2947,7 @@ Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>"
 
 `"@INJECTION"` is replaced by `Test_Candidate_Pack/injection_test.txt` at run time.
 
-- [ ] **Step 2: Write `eval/run_eval.py`**
+- [x] **Step 2: Write `eval/run_eval.py`**
 
 ```python
 """Run all eval cases against the live agent and write results."""
@@ -3030,16 +3041,16 @@ if __name__ == "__main__":
     write(run())
 ```
 
-- [ ] **Step 3: Run the eval**
+- [x] **Step 3: Run the eval**
 
 Run: `docker compose run --rm eval`
 Expected: one PASS/FAIL line per case; `eval/results/results.md` with a pass rate.
 
-- [ ] **Step 4: Fix, re-run, record honestly**
+- [x] **Step 4: Fix, re-run, record honestly**
 
 For each FAIL decide: agent wrong → change prompt, log in `docs/prompt-changelog.md`, re-run setup and eval. Check wrong (correct answer, different wording) → fix the case and note why in the changelog. Never delete a failing case to raise the pass rate.
 
-- [ ] **Step 5: Commit and push (end of Phase 6)**
+- [x] **Step 5: Commit and push (end of Phase 6)**
 
 ```bash
 git add eval prompts docs/prompt-changelog.md escalations.log
@@ -3049,7 +3060,7 @@ Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>"
 git push
 ```
 
-### Task 6.3 (only if chunks are available and time remains): groundedness
+### Task 6.3 (only if chunks are available and time remains): groundedness — SKIPPED (Sachintha, 2026-12-06; listed in README as next step)
 
 - [ ] **Step 1:** Add `azure-ai-evaluation` to `requirements.txt`; `docker compose build`.
 - [ ] **Step 2:** Add `FOUNDRY_OPENAI_ENDPOINT=https://fdy-cand13-9eh5e.cognitiveservices.azure.com/` to `.env` (placeholder in `.env.example`). In `eval/run_eval.py`, after `run()`, for rows with `category == "rag"` and non-empty `chunks`:
@@ -3081,13 +3092,13 @@ If the installed version's signature differs, check `help(GroundednessEvaluator)
 
 ### Task 7.1: README, cost estimate, screenshots, final push
 
-- [ ] **Step 1: Screenshots**
+- [ ] **Step 1: Screenshots** — PENDING (manual)
   - Conversation: `docker compose run --rm cli` — a policy question, an order lookup, "and what about my other order?" → `docs/screenshots/conversation.png`.
   - Trace: ai.azure.com → project → Tracing (or the agent's Traces tab) → a conversation with a `get_order_status` call → `docs/screenshots/trace-tool-call.png`.
 
-- [ ] **Step 2: Look up prices** for gpt-5-mini (input/output per 1M tokens, GlobalStandard) and file search (per 1K calls; vector storage per GB/day) on the Azure pricing page. Note the date.
+- [x] **Step 2: Look up prices** for gpt-5-mini (input/output per 1M tokens, GlobalStandard) and file search (per 1K calls; vector storage per GB/day) on the Azure pricing page. Note the date.
 
-- [ ] **Step 3: Write `README.md`** with these sections, using real numbers from `eval/results/results.md`:
+- [x] **Step 3: Write `README.md`** with these sections, using real numbers from `eval/results/results.md`:
 
 ```markdown
 # NovaMart Customer Support Agent
@@ -3128,11 +3139,11 @@ Prerequisites: Docker + Docker Compose, Azure CLI, `az login` with the project a
 M2 (FastAPI, Chainlit, streaming, SQLite sessions, structured logs); topic-gate classifier; Azure AI Search with Document Intelligence for larger or scanned document sets; monitoring and alerts.
 ```
 
-- [ ] **Step 4: Final checklist against spec §7**
+- [ ] **Step 4: Final checklist against spec §7** — secrets ✓, dependency rule ✓; screenshots pending
 
 Source code ✓ · requirements.txt + run instructions ✓ · eval cases + results ✓ · conversation screenshot ✓ · trace screenshot ✓ · escalations.log ✓ · README ✓ · agent left in Foundry ✓ · no secrets: `git grep -n -i -E "key|token|secret" -- ':!*.md' ':!.env.example'` shows nothing sensitive ✓ · dependency rule: `grep -rn -E "^(from|import) (azure|openai|sqlite3|novamart\.data|novamart\.presentation)" src/novamart/domain` prints nothing ✓
 
-- [ ] **Step 5: Commit and push (M1 deliverable)**
+- [x] **Step 5: Commit and push (M1 deliverable)** — README pushed; re-push after screenshots and review fixes
 
 ```bash
 git add README.md docs escalations.log eval/results
