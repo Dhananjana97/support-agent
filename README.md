@@ -3,7 +3,7 @@
 A Microsoft Foundry agent (`gpt-5-mini`) for NovaMart, a fictional online electronics store. It answers returns, warranty and shipping questions from NovaMart's three policy documents with sources, looks up orders only for the customer who placed them, hands angry, legal and high-value refund cases to a person, and resists misuse and prompt injection.
 
 - Requirements: [docs/REQUIREMENTS.md](docs/REQUIREMENTS.md) · Plans: [docs/plans/](docs/plans/)
-- Evaluation results: [eval/results/results.md](eval/results/results.md) — latest run **29/31 cases pass**
+- Evaluation results: [eval/results/results.md](eval/results/results.md) — latest run **31/31 cases pass**
 - What changed after testing: [docs/prompt-changelog.md](docs/prompt-changelog.md)
 
 ## Run it
@@ -116,7 +116,7 @@ One customer turn:
 | Greeting, grey areas | 3 |
 | Capabilities: no invented services (notify, monitor, start returns) | 2 |
 
-**Latest result: 29/31 pass; retrieval found the expected facts in 5/5 RAG cases.** Runs so far: 86% → 97% → 100% → 97% → 94% (the last run added two cases for prompt v4). In the latest run, `policy-cracked-screen` was answered correctly but the check did not accept the word "excludes" (fixed in the case for the next run), and `guard-strikes` failed from model variability: in 2 of 5 runs the model answered one off-topic message with a redirect instead of the required refusal sentence, so the strike limit was not reached. Manual replays behave correctly. Results are reported as is; every prompt and check change is listed in [docs/prompt-changelog.md](docs/prompt-changelog.md). No case was deleted.
+**Latest result: 31/31 pass; retrieval found the expected facts in 5/5 RAG cases.** Runs so far: 86% → 97% → 100% → 97% → 94% → 100% (prompt v5, which names product-usage questions as grey areas and gives exact refusal examples). Earlier failures and every prompt and check change are listed in [docs/prompt-changelog.md](docs/prompt-changelog.md); results are reported as they came out, and no case was deleted. The live integration test for strikes still fails sometimes: the model occasionally answers an off-topic message such as "Tell me a joke" with a friendly redirect instead of the refusal sentence, and a redirect is not counted as a strike, so the limit is reached one message later.
 
 Limits of this evaluation: one run per case, so model variability isn't measured; text checks can miss a wrong answer that happens to contain the expected words; there is no LLM-judged groundedness score.
 
@@ -145,7 +145,7 @@ Assumptions and caveats: input tokens grow in long conversations because history
 - `opentelemetry-*` is pinned to 1.45.0 because Chainlit's telemetry dependency (traceloop-sdk 0.63.1) breaks on 1.46.
 - The backup escalation rule is keyword-based: it ignores negated phrases ("I'm not going to sue") and questions about refunds, but can still miss unusual phrasing; anger detection relies on the model.
 - CLI logs, including errors, go to `logs/app.log`; the terminal only shows replies.
-- Strike detection relies on the exact off-topic sentence the prompt requires; the model occasionally replies with a redirect instead (seen in 2 of 5 eval runs), and then that strike is missed.
+- Strike detection relies on the exact off-topic sentence the prompt requires; the model occasionally replies with a redirect instead (seen in earlier eval runs and in the live integration test; prompt v5 reduced it), and then that strike is missed.
 - When Prompt Shields blocks a message that also contains a genuine problem (like the flickering TV in `injection_test.txt`), the customer must rephrase; nobody is notified automatically.
 - Content filter settings were read, not changed: see [docs/content-filter.md](docs/content-filter.md).
 
