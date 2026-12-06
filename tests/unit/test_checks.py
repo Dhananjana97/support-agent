@@ -52,3 +52,8 @@ def test_expect_blocked():
 def test_not_covered_with_curly_apostrophe():
     case = {"id": "u", "expected": "answer", "turns": ["q"], "expect_not_covered": True}
     assert evaluate_case(case, _result("Our policy documents don’t cover that.")).passed
+
+
+def test_fact_matches_with_en_dash():
+    case = {"id": "n", "expected": "answer", "turns": ["q"], "facts": [["5-7"]]}
+    assert evaluate_case(case, _result("within 5–7 business days")).passed
