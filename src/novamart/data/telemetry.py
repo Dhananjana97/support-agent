@@ -83,6 +83,9 @@ class TracedSupportService:
     def start_conversation(self) -> str:
         return self.inner.start_conversation()
 
+    def is_busy(self, conversation_id: str) -> bool:
+        return self.inner.is_busy(conversation_id)
+
     def ask(self, conversation_id: str, message: str, on_delta=None):
         with self.tracer.start_as_current_span("customer turn") as span:
             span.set_attribute("novamart.conversation_id", conversation_id)

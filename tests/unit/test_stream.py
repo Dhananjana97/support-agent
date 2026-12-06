@@ -68,3 +68,45 @@ def test_stream_blocked_input_still_yields_reply(tmp_path):
     service = _service(tmp_path, [])
     events = list(service.ask_stream(service.start_conversation(), "   "))
     assert events[-1]["result"].blocked == "empty" and _text(events) == events[-1]["result"].reply
+
+
+# --- M2 review fixes ---
+
+def test_text_before_tool_call_is_not_repeated(tmp_path):
+    first = reply_with("Let me check that order.",
+                       calls=[call("get_order_status", {"order_id": "ORD-10422", "email": "james.okafor@example.com"})])
+    service = _service(tmp_path, [first, reply_with("It shipped.")])
+    events = list(service.ask_stream(service.start_conversation(), "status?"))
+    shown = _text(events)
+    assert shown.count("It shipped.") == 1
+    assert shown == "Let me check that order.It shipped."
+    assert events[-1]["result"].reply == "It shipped."
+
+
+def test_second_turn_while_first_runs_is_blocked(tmp_path):
+    import threading
+    release = threading.Event()
+    started = threading.Event()
+
+    class SlowGateway(FakeGateway):
+        def respond(self, *a, **kw):
+            started.set()
+            release.wait(5)
+            return super().respond(*a, **kw)
+
+    sink = ListSink()
+    from novamart.domain.services.tools import ToolExecutor as TE
+    tools = TE(JsonOrderRepository.from_file(ROOT / "Test_Candidate_Pack" / "orders.json"), sink)
+    service = SupportService(SlowGateway([reply_with("first done")]), InMemorySessionStore(), make_settings(tmp_path),
+                             tools=tools, escalations=sink)
+    cid = service.start_conversation()
+    out = {}
+    worker = threading.Thread(target=lambda: out.setdefault("r", service.ask(cid, "first")))
+    worker.start()
+    assert started.wait(5)
+    assert service.is_busy(cid)
+    second = service.ask(cid, "second")
+    assert second.blocked == "busy" and "previous message" in second.reply
+    release.set()
+    worker.join(5)
+    assert out["r"].reply == "first done" and not service.is_busy(cid)

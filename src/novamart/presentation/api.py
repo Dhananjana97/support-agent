@@ -11,6 +11,7 @@ from pydantic import BaseModel
 from novamart.domain.models import TurnResult
 from novamart.presentation.ratelimit import SlidingWindowLimiter
 
+BUSY_DETAIL = "Still answering your previous message. Please wait a moment and send it again."
 RATE_LIMIT_DETAIL = "You're sending messages quickly. Please slow down and try again in a minute."
 
 
@@ -32,6 +33,8 @@ def create_app(service, limiter: SlidingWindowLimiter | None = None) -> FastAPI:
     def check(cid: str) -> None:
         if not service.sessions.exists(cid):
             raise HTTPException(404, "Unknown conversation")
+        if service.is_busy(cid):  # a turn is still running, even if its client disconnected (Stop)
+            raise HTTPException(409, BUSY_DETAIL)
         if not limiter.allow(cid):
             raise HTTPException(429, RATE_LIMIT_DETAIL)
 

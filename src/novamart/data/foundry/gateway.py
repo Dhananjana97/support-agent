@@ -26,6 +26,27 @@ def _missing_output_call_id(exc: Exception) -> str | None:
     return match.group(1) if match else None
 
 
+def _map_platform_error(exc: Exception) -> Exception | None:
+    """Turn Foundry's HTTP 400s into domain exceptions; None if it is some other error."""
+    if _is_content_filter_block(exc):
+        return ContentFiltered(str(exc))
+    orphan = _missing_output_call_id(exc)
+    if orphan:
+        return MissingToolOutput(orphan)
+    return None
+
+
+def _error_from_event(event) -> Exception:
+    """An `error` event inside a stream (same causes as an HTTP 400 on create())."""
+    message = str(getattr(event, "message", "") or "")
+    if getattr(event, "code", None) == "content_filter" or "content management policy" in message:
+        return ContentFiltered(message)
+    match = _MISSING_OUTPUT.search(message)
+    if match:
+        return MissingToolOutput(match.group(1))
+    return RuntimeError(f"stream error: {message}")
+
+
 def _output_items(outputs: list[tuple[str, dict]]) -> list[dict]:
     return [{"type": "function_call_output", "call_id": cid, "output": json.dumps(out)} for cid, out in outputs]
 
@@ -80,13 +101,23 @@ class FoundryAgentGateway:
         if on_delta is None:
             return to_agent_response(self._create(conversation_id, input_))
         final = None
-        for event in self._create(conversation_id, input_, stream=True):
-            if event.type == "response.output_text.delta":
-                on_delta(event.delta)
-            elif event.type == "response.completed":
-                final = event.response
+        try:
+            for event in self._create(conversation_id, input_, stream=True):
+                if event.type == "response.output_text.delta":
+                    on_delta(event.delta)
+                elif event.type in ("response.completed", "response.incomplete", "response.failed"):
+                    final = event.response  # incomplete (e.g. token cap) still carries the text so far
+                elif event.type == "error":
+                    raise _error_from_event(event)
+        except (ContentFiltered, MissingToolOutput):
+            raise
+        except Exception as exc:  # errors raised while reading the stream, not only from create()
+            mapped = _map_platform_error(exc)
+            if mapped is not None:
+                raise mapped from exc
+            raise
         if final is None:
-            raise RuntimeError("stream ended without response.completed")
+            raise RuntimeError("stream ended without a final response event")
         return to_agent_response(final)
 
     def _create(self, conversation_id: str, input_, stream: bool = False):
@@ -103,9 +134,7 @@ class FoundryAgentGateway:
         try:
             return self.client.responses.create(**kwargs)
         except Exception as exc:
-            if _is_content_filter_block(exc):
-                raise ContentFiltered(str(exc)) from exc
-            orphan = _missing_output_call_id(exc)
-            if orphan:
-                raise MissingToolOutput(orphan) from exc
+            mapped = _map_platform_error(exc)
+            if mapped is not None:
+                raise mapped from exc
             raise

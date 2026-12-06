@@ -48,3 +48,17 @@ def test_stream_endpoint(tmp_path):
 
 def test_stream_endpoint_unknown_conversation(tmp_path):
     assert _client(tmp_path, []).post("/conversations/nope/messages/stream", json={"message": "Hi"}).status_code == 404
+
+
+def test_busy_conversation_gets_409(tmp_path):
+    client = _client(tmp_path, [])
+    service = client.app.state.service
+    cid = client.post("/conversations").json()["conversation_id"]
+    lock = service._lock_for(cid)
+    lock.acquire()
+    try:
+        for path in (f"/conversations/{cid}/messages", f"/conversations/{cid}/messages/stream"):
+            resp = client.post(path, json={"message": "again"})
+            assert resp.status_code == 409 and "previous message" in resp.json()["detail"]
+    finally:
+        lock.release()

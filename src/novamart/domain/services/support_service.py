@@ -36,6 +36,12 @@ HANDOVER_LINE = "I've also passed this conversation to a NovaMart support specia
 CONTENT_FILTER_REPLY = ("I can't process that message as written. Please describe your order, return, "
                         "warranty or delivery question in your own words.")
 
+BUSY_REPLY = "Still answering your previous message. Please wait a moment and send it again."
+
+# Marker passed through on_delta when a new model round starts (after a tool call), so streaming
+# can tell earlier-round text (e.g. "Let me check…") from the final answer.
+ROUND_BREAK = object()
+
 SAFE_ERROR_REPLY = ("Sorry, I'm having trouble right now. Please try again in a moment, "
                     "or contact the NovaMart Help Centre.")
 
@@ -54,6 +60,16 @@ class SupportService:
         self.tools = tools
         self.escalations = escalations
         self.refusals = refusals
+        self._locks: dict[str, threading.Lock] = {}
+        self._locks_guard = threading.Lock()
+
+    def _lock_for(self, conversation_id: str) -> threading.Lock:
+        with self._locks_guard:
+            return self._locks.setdefault(conversation_id, threading.Lock())
+
+    def is_busy(self, conversation_id: str) -> bool:
+        """True while a turn for this conversation is still running (even if its client went away)."""
+        return self._lock_for(conversation_id).locked()
 
     def start_conversation(self) -> str:
         conversation_id = self.gateway.start_conversation()
@@ -61,6 +77,15 @@ class SupportService:
         return conversation_id
 
     def ask(self, conversation_id: str, message: str, on_delta=None) -> TurnResult:
+        lock = self._lock_for(conversation_id)
+        if not lock.acquire(blocking=False):  # one turn at a time per conversation
+            return TurnResult(reply=BUSY_REPLY, blocked="busy")
+        try:
+            return self._ask_locked(conversation_id, message, on_delta)
+        finally:
+            lock.release()
+
+    def _ask_locked(self, conversation_id: str, message: str, on_delta) -> TurnResult:
         started = time.monotonic()
         session = self.sessions.get(conversation_id)
         try:
@@ -103,18 +128,26 @@ class SupportService:
                 events.put(None)
 
         threading.Thread(target=work, daemon=True).start()
+        final_round: list[str] = []
         while (piece := events.get()) is not None:
+            if piece is ROUND_BREAK:
+                final_round = []
+                continue
             streamed.append(piece)
+            final_round.append(piece)
             yield {"type": "delta", "text": piece}
         result = box["result"]
-        sent = "".join(streamed)
-        if result.reply != sent:
-            # Text added after the model finished (backup escalation line) or a reply that was never
-            # streamed (blocked, content filter, error): send what the customer has not seen yet.
-            extra = result.reply[len(sent):] if sent and result.reply.startswith(sent) else (
-                result.reply if not sent else "\n\n" + result.reply)
-            if extra:
-                yield {"type": "delta", "text": extra}
+        last = "".join(final_round)
+        # result.reply is the final round's text, maybe plus the backup handover line. Send only what
+        # the customer has not seen yet; never repeat earlier rounds (text written before a tool call).
+        if last and result.reply.startswith(last):
+            extra = result.reply[len(last):]
+        elif not streamed:
+            extra = result.reply  # blocked, busy, content filter, error: nothing was streamed
+        else:
+            extra = "\n\n" + result.reply  # stream broke off; show the safe reply after it
+        if extra:
+            yield {"type": "delta", "text": extra}
         yield {"type": "done", "result": result}
 
     def _ask(self, conversation_id: str, message: str, session: SessionState, on_delta=None) -> TurnResult:
@@ -204,6 +237,8 @@ class SupportService:
                 output = self.tools.execute(fc.name, fc.arguments, session)
                 result.tool_calls.append(ToolCallRecord(fc.name, _safe_json(fc.arguments), output))
                 outputs.append((fc.call_id, output))
+            if on_delta is not None:
+                on_delta(ROUND_BREAK)
             try:
                 responses.append(self.gateway.submit_tool_outputs(conversation_id, outputs, **extra))
             except Exception:

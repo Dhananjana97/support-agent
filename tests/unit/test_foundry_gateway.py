@@ -113,3 +113,31 @@ def test_respond_without_on_delta_does_not_stream(tmp_path):
     client = FakeOpenAI([response(text="ok")])
     FoundryAgentGateway(client, make_settings(tmp_path)).respond("conv_1", "Hi")
     assert "stream" not in client.responses.calls[0]
+
+
+from types import SimpleNamespace as _NS  # noqa: E402
+
+
+def test_stream_incomplete_response_returns_partial_text(tmp_path):
+    raw = response(message("Partial answer"), text="Partial answer")
+    events = [_NS(type="response.output_text.delta", delta="Partial answer"),
+              _NS(type="response.incomplete", response=raw)]
+    result = FoundryAgentGateway(FakeOpenAI([events]), make_settings(tmp_path)).respond("c", "Hi", on_delta=lambda t: None)
+    assert result.text == "Partial answer"
+
+
+def test_stream_error_event_with_content_filter_maps_to_content_filtered(tmp_path):
+    events = [_NS(type="error", message="The response was filtered due to the prompt triggering "
+                                        "Azure OpenAI's content management policy.", code="content_filter")]
+    gateway = FoundryAgentGateway(FakeOpenAI([events]), make_settings(tmp_path))
+    with pytest.raises(ContentFiltered):
+        gateway.respond("c", "x", on_delta=lambda t: None)
+
+
+def test_exception_while_reading_stream_is_mapped(tmp_path):
+    def broken():
+        yield _NS(type="response.output_text.delta", delta="Hel")
+        raise FakeBadRequest("Error code: 400 - filtered due to content management policy")
+    gateway = FoundryAgentGateway(FakeOpenAI([broken()]), make_settings(tmp_path))
+    with pytest.raises(ContentFiltered):
+        gateway.respond("c", "x", on_delta=lambda t: None)
