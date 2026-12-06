@@ -90,3 +90,14 @@ def test_capture_content_setting_from_env():
     env = {"FOUNDRY_PROJECT_ENDPOINT": "https://x/api/projects/p", "FOUNDRY_MODEL_NAME": "m"}
     assert load_settings(env).capture_content is False
     assert load_settings({**env, "OTEL_INSTRUMENTATION_GENAI_CAPTURE_MESSAGE_CONTENT": "true"}).capture_content is True
+
+
+def test_traced_stream_keeps_tool_span_under_turn_span(tmp_path):
+    tracer, exporter = _tracer()
+    scripted = [reply_with(calls=[call("list_my_orders", {})]), reply_with("No verified orders yet.")]
+    inner = SupportService(FakeGateway(scripted), InMemorySessionStore(), make_settings(tmp_path), tools=_tools(tracer))
+    service = TracedSupportService(inner, tracer)
+    events = list(service.ask_stream(service.start_conversation(), "my orders?"))
+    assert events[-1]["type"] == "done"
+    spans = {s.name: s for s in exporter.get_finished_spans()}
+    assert spans["execute_tool list_my_orders"].parent.span_id == spans["customer turn"].context.span_id

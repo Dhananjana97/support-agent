@@ -1,0 +1,27 @@
+/* NovaMart UI tweaks (loaded via custom_css in .chainlit/config.toml) */
+
+/* One reply at a time: no Stop button, so a running turn can't be abandoned mid-way. */
+#stop-button { display: none !important; }
+
+/* Message box while the assistant is replying (disabled by public/novamart.js). */
+#chat-input:disabled { cursor: not-allowed; opacity: 0.6; }
+
+/* Replace Chainlit's single loading dot with three animated "typing" dots. */
+.loading-cursor {
+  display: inline-block !important;
+  width: 30px !important;
+  height: 10px !important;
+  border-radius: 0 !important;
+  animation: novamart-typing 1s infinite linear !important;
+  --novamart-dot: no-repeat radial-gradient(circle closest-side, currentColor 90%, transparent);
+  background: var(--novamart-dot) 0% 50%, var(--novamart-dot) 50% 50%, var(--novamart-dot) 100% 50% !important;
+  background-size: calc(100% / 3) 100% !important;
+  opacity: 0.8;
+  vertical-align: middle;
+}
+
+@keyframes novamart-typing {
+  33% { background-size: calc(100% / 3) 0%,   calc(100% / 3) 100%, calc(100% / 3) 100%; }
+  50% { background-size: calc(100% / 3) 100%, calc(100% / 3) 0%,   calc(100% / 3) 100%; }
+  66% { background-size: calc(100% / 3) 100%, calc(100% / 3) 100%, calc(100% / 3) 0%;   }
+}

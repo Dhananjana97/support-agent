@@ -25,3 +25,8 @@ def test_missing_endpoint_raises():
 
 def test_include_search_results_off():
     assert load_settings({**ENV, "FOUNDRY_INCLUDE_SEARCH_RESULTS": "false"}).include_search_results is False
+
+
+def test_session_db_path():
+    assert load_settings(ENV).session_db_path is None
+    assert str(load_settings({**ENV, "NOVAMART_SESSION_DB": "/app/data/s.db"}).session_db_path) == "/app/data/s.db"

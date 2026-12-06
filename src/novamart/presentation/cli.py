@@ -8,6 +8,7 @@ from dotenv import load_dotenv
 
 from novamart.bootstrap import build_support_service
 from novamart.config import ROOT, load_settings
+from novamart.presentation.logging_setup import configure_logging
 
 LOG_PATH = ROOT / "logs" / "app.log"
 STARTUP_ERROR = ("Can't reach NovaMart support right now. Check that you are signed in (az login), "
@@ -15,13 +16,8 @@ STARTUP_ERROR = ("Can't reach NovaMart support right now. Check that you are sig
 
 
 def setup_logging(log_path: Path) -> None:
-    """Send all logs (including tracebacks) to a file so the customer only ever sees replies."""
-    log_path.parent.mkdir(parents=True, exist_ok=True)
-    handler = logging.FileHandler(log_path, encoding="utf-8")
-    handler.setFormatter(logging.Formatter("%(asctime)s %(levelname)s %(name)s: %(message)s"))
-    root = logging.getLogger()
-    root.handlers[:] = [handler]
-    root.setLevel(logging.INFO)
+    """Send all logs (JSON lines, including tracebacks) to a file so the customer only ever sees replies."""
+    configure_logging("INFO", log_path)
 
 
 def main() -> int:

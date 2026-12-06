@@ -4,3 +4,7 @@
 __pycache__
 .pytest_cache
 .superpowers
+.worktrees
+data/
+logs/
+.files/

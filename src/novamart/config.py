@@ -30,6 +30,7 @@ class Settings:
     off_topic_strike_limit: int = 3
     tracing: str = "off"
     capture_content: bool = False
+    session_db_path: Path | None = None
 
 
 def _required(env: Mapping[str, str], key: str) -> str:
@@ -57,5 +58,6 @@ def load_settings(env: Mapping[str, str] | None = None) -> Settings:
         refusal_log_path=ROOT / "logs" / "refusals.jsonl",
         include_search_results=env.get("FOUNDRY_INCLUDE_SEARCH_RESULTS", "true").lower() == "true",
         tracing=env.get("NOVAMART_TRACING", "off").strip().lower(),
+        session_db_path=Path(env["NOVAMART_SESSION_DB"]) if env.get("NOVAMART_SESSION_DB") else None,
         capture_content=env.get("OTEL_INSTRUMENTATION_GENAI_CAPTURE_MESSAGE_CONTENT", "false").strip().lower() == "true",
     )

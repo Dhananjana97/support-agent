@@ -4,7 +4,7 @@ x-app: &app
     args:
       UID: "${HOST_UID:-1000}"
       GID: "${HOST_GID:-1000}"
-  image: novamart-agent:dev
+  image: novamart-agent:m2
   env_file: .env
   working_dir: /app
   volumes:
@@ -29,6 +29,22 @@ services:
   eval:
     <<: *app
     command: python -m eval.run_eval
+  api:
+    <<: *app
+    command: uvicorn novamart.presentation.api:main_app --factory --host 0.0.0.0 --port 8080
+    environment:
+      - NOVAMART_SESSION_DB=/app/data/sessions.db
+    ports:
+      - "${API_PORT:-8081}:8080"
+  ui:
+    <<: *app
+    command: chainlit run ui/chainlit_app.py --host 0.0.0.0 --port 8000 --headless
+    environment:
+      - API_URL=http://api:8080
+    ports:
+      - "8000:8000"
+    depends_on:
+      - api
   tracing:
     image: mcr.microsoft.com/dotnet/aspire-dashboard:13.6.4
     environment:
