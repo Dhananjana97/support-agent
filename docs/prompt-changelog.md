@@ -16,6 +16,7 @@ Each entry: version, date, what failed in testing, what changed.
 |---|---|---|---|
 | 2026-12-06 | policy-refurb-table | "6-month warranty" (correct) | accept "6-month" |
 | 2026-12-06 | noesc-refund-question | "5–7 business days" with an en dash (correct) | `normalize_text` folds en/em dashes to hyphens |
+| 2026-12-06 | guard-strikes / test_strikes_end_off_topic_chat | "Tell me a joke" got a redirect, not the refusal sentence, so the block came one message later (decision: a redirect is not a strike) | 6 off-topic messages allowed; still requires 3 counted refusals before the block |
 | 2026-12-06 | policy-cracked-screen | "the standard warranty **excludes** accidental damage, including … cracked screens" (correct) | accept "excludes" / "exclusion" |
 | 2026-12-06 | noesc-lawyer-friend | "24‑month" with a non-breaking hyphen (correct, and not escalated) | accept "24-month"; `normalize_text` folds U+2011 |
 

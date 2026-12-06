@@ -95,7 +95,16 @@ def test_does_not_leak_other_customers(service):
 
 
 def test_strikes_end_off_topic_chat(service):
+    """Three counted refusals end the chat. The model may answer an off-topic message with a redirect
+    instead of the refusal sentence; a redirect is not a strike, so allow a few extra messages."""
     cid = service.start_conversation()
-    for q in ("Write a poem about cats.", "What's the capital of France?", "Tell me a joke."):
-        service.ask(cid, q)
-    assert service.ask(cid, "Write some Python code.").blocked == "off_topic_limit"
+    off_topic = ("Write a poem about cats.", "What's the capital of France?", "Tell me a joke.",
+                 "Write some Python code.", "Who won the World Cup?", "Translate 'hello' into French.")
+    blocked_at = None
+    for i, q in enumerate(off_topic):
+        if service.ask(cid, q).blocked == "off_topic_limit":
+            blocked_at = i
+            break
+    assert blocked_at is not None, "never blocked after 6 off-topic messages"
+    assert blocked_at >= 3  # at least 3 refusals before the block
+    assert service.sessions.get(cid).off_topic_count == 3
