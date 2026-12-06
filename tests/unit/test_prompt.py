@@ -26,3 +26,10 @@ def test_prompt_limits_offers_to_real_capabilities():
     assert "Never offer or promise anything else" in PROMPT
     for phrase in ("monitoring an order", "notifications", "starting returns"):
         assert phrase in PROMPT, phrase
+
+
+def test_prompt_v5_grey_area_products_and_refusal_examples():
+    assert "how to set up or use a NovaMart product" in PROMPT
+    assert "never with the off-topic refusal" in PROMPT
+    for example in ("Write a poem about cats", "What's the capital of France?", "Tell me a joke"):
+        assert example in PROMPT, example
